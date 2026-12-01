@@ -20,6 +20,7 @@ DATABASE_TEST_TARGET = database_regression_test
 NETWORK_TEST_TARGET = network_security_test
 JSON_TEST_TARGET = json_object_parser_test
 VALIDATION_TEST_TARGET = measurement_validation_test
+WEIGHT_TEST_TARGET = weight_integrity_test
 
 # Tryb testowy (standalone)
 TEST_FLAGS = -DSTANDALONE_TEST
@@ -37,7 +38,7 @@ $(LOGGER_TARGET): apiary_logger.o
 	@echo "Logger zbudowany jako plik nagłówkowy - użyj w swoim projekcie"
 
 # Budowanie kolektora danych z uli (z obsługą bazy danych)
-$(COLLECTOR_TARGET): $(ALL_SRCS) apiary_database.h apiary_logger.h http_protocol.h network_security.h json_object_parser.h measurement_validation.h
+$(COLLECTOR_TARGET): $(ALL_SRCS) apiary_database.h apiary_logger.h http_protocol.h network_security.h json_object_parser.h measurement_validation.h weight_integrity.h
 	@echo "Budowanie kolektora danych uli z bazą danych SQLite..."
 	$(CXX) $(CXXFLAGS) -DCOLLECTOR_BUILD $(COLLECTOR_SRCS) $(DATABASE_SRCS) $(LOGGER_SRCS) -o $@ $(LDFLAGS)
 	@echo "Gotowe: ./$(COLLECTOR_TARGET)"
@@ -81,9 +82,15 @@ $(VALIDATION_TEST_TARGET): tests/test_measurement_validation.cpp measurement_val
 test-validation: $(VALIDATION_TEST_TARGET)
 	./$(VALIDATION_TEST_TARGET)
 
+$(WEIGHT_TEST_TARGET): tests/test_weight_integrity.cpp weight_integrity.h apiary_collector_types.h
+	$(CXX) $(CXXFLAGS) -I. tests/test_weight_integrity.cpp -o $@
+
+test-weight: $(WEIGHT_TEST_TARGET)
+	./$(WEIGHT_TEST_TARGET)
+
 # Czyszczenie
 clean:
-	rm -f *.o $(LOGGER_TARGET) $(COLLECTOR_TARGET) $(TEST_TARGET) $(HTTP_TEST_TARGET) $(DATABASE_TEST_TARGET) $(NETWORK_TEST_TARGET) $(JSON_TEST_TARGET) $(VALIDATION_TEST_TARGET) *.log
+	rm -f *.o $(LOGGER_TARGET) $(COLLECTOR_TARGET) $(TEST_TARGET) $(HTTP_TEST_TARGET) $(DATABASE_TEST_TARGET) $(NETWORK_TEST_TARGET) $(JSON_TEST_TARGET) $(VALIDATION_TEST_TARGET) $(WEIGHT_TEST_TARGET) *.log
 
 # Instalacja (wymaga sudo)
 install: $(COLLECTOR_TARGET) $(TEST_TARGET)
@@ -145,4 +152,4 @@ help:
 	@echo "  make test-collector # Testuj kolektor (symulacja)"
 	@echo "  sudo make install # Instaluj"
 
-.PHONY: all clean install uninstall test test-http test-database test-network test-json test-validation test-collector debug help
+.PHONY: all clean install uninstall test test-http test-database test-network test-json test-validation test-weight test-collector debug help
