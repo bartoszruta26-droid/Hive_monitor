@@ -95,6 +95,9 @@ jobs:
       - name: Run sensor measurement domain validation tests
         run: make -C src/rpi_tui test-validation
 
+      - name: Verify calibrated HX711 weight integrity
+        run: make -C src/rpi_tui test-weight
+
       - name: Run network safety regression tests
         run: make -C src/rpi_tui test-network
 
