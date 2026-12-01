@@ -151,9 +151,9 @@ uint16_t getFreeRam() {
  */
 void debugPrint(const char* prefix, const String& message) {
   if (DEBUG_ENABLED) {
-    Serial.print("[");
+    Serial.print(F("["));
     Serial.print(prefix);
-    Serial.print("] ");
+    Serial.print(F("] "));
     Serial.println(message);
   }
 }
@@ -167,11 +167,11 @@ void logError(const char* component, const char* message) {
   
   snprintf(errorBuffer, ERROR_BUFFER_SIZE, "%s: %s", component, message);
   
-  Serial.print("[ERR #");
+  Serial.print(F("[ERR #"));
   Serial.print(errorCount);
-  Serial.print("] ");
+  Serial.print(F("] "));
   Serial.print(component);
-  Serial.print(": ");
+  Serial.print(F(": "));
   Serial.println(message);
 }
 
@@ -181,11 +181,11 @@ void logError(const char* component, const char* message) {
 void logWarning(const char* component, const char* message) {
   warningCount++;
   
-  Serial.print("[WARN #");
+  Serial.print(F("[WARN #"));
   Serial.print(warningCount);
-  Serial.print("] ");
+  Serial.print(F("] "));
   Serial.print(component);
-  Serial.print(": ");
+  Serial.print(F(": "));
   Serial.println(message);
 }
 
@@ -273,7 +273,7 @@ bool initEthernet() {
     return false;
   }
   
-  Serial.print("Eth: IP = ");
+  Serial.print(F("Eth: IP = "));
   Serial.println(Ethernet.localIP());
   
   server.begin();
@@ -298,7 +298,7 @@ void initHX711() {
   } else {
     weightOffset = offset;
     resetSensorError(sensorErrors.hx711_errors);
-    Serial.print("HX711 Offset: ");
+    Serial.print(F("HX711 Offset: "));
     Serial.println(weightOffset);
   }
 }
@@ -413,7 +413,7 @@ bool readSGP41() {
   if (err != 0) {
     sensorErrors.sgp41_errors++;
     #if DEBUG_ENABLED
-    Serial.print("[SGP41] I2C write error: ");
+    Serial.print(F("[SGP41] I2C write error: "));
     Serial.println(err);
     #endif
     return false;
@@ -425,9 +425,9 @@ bool readSGP41() {
   if (available < 6) {
     sensorErrors.sgp41_errors++;
     #if DEBUG_ENABLED
-    Serial.print("[SGP41] I2C read error: got ");
+    Serial.print(F("[SGP41] I2C read error: got "));
     Serial.print(available);
-    Serial.println(" bytes, expected 6");
+    Serial.println(F(" bytes, expected 6"));
     #endif
     return false;
   }
@@ -561,13 +561,13 @@ void readAllSensors() {
   // Debug: raport z czytania sensorów
   #if DEBUG_ENABLED
   if (failCount > 0) {
-    Serial.print("[SENSOR] Read: ");
+    Serial.print(F("[SENSOR] Read: "));
     Serial.print(successCount);
-    Serial.print(" OK, ");
+    Serial.print(F(" OK, "));
     Serial.print(failCount);
-    Serial.print(" failed (");
+    Serial.print(F(" failed ("));
     Serial.print(millis() - readStart);
-    Serial.println("ms)");
+    Serial.println(F("ms)"));
   }
   #endif
   
@@ -628,21 +628,21 @@ void handleUSBCommand(String cmd) {
     Serial.println("OK: Relay2=" + String(sensors.relay2_state));
   } else if (cmd.startsWith("CALIB_WEIGHT")) {
     weightOffset = readHX711Raw();
-    Serial.println("OK: Weight calibrated");
+    Serial.println(F("OK: Weight calibrated"));
   } else if (cmd == "STATUS") {
     sendUSBData();
   } else if (cmd == "HELP") {
-    Serial.println("Commands:");
-    Serial.println("  SET_HEATER:<0-255>");
-    Serial.println("  SET_FAN:<0-255>");
-    Serial.println("  SET_PUMP:<0-255>");
-    Serial.println("  SET_RELAY1:<0|1>");
-    Serial.println("  SET_RELAY2:<0|1>");
-    Serial.println("  CALIB_WEIGHT");
-    Serial.println("  STATUS");
-    Serial.println("  HELP");
+    Serial.println(F("Commands:"));
+    Serial.println(F("  SET_HEATER:<0-255>"));
+    Serial.println(F("  SET_FAN:<0-255>"));
+    Serial.println(F("  SET_PUMP:<0-255>"));
+    Serial.println(F("  SET_RELAY1:<0|1>"));
+    Serial.println(F("  SET_RELAY2:<0|1>"));
+    Serial.println(F("  CALIB_WEIGHT"));
+    Serial.println(F("  STATUS"));
+    Serial.println(F("  HELP"));
   } else {
-    Serial.println("ERR: Unknown command. Send HELP.");
+    Serial.println(F("ERR: Unknown command. Send HELP."));
   }
 }
 
@@ -659,10 +659,10 @@ void handleUSBInput() {
         String cmd = String(cmdBuffer);
         cmdIndex = 0;
         
-        Serial.print("> ");
+        Serial.print(F("> "));
         Serial.println(cmd);
         handleUSBCommand(cmd);
-        Serial.println("");
+        Serial.println(F(""));
       }
     } else {
       if (cmdIndex < CMD_BUFFER_SIZE - 1) {
@@ -676,25 +676,25 @@ void handleUSBInput() {
  * Wysyłanie heartbeat przez USB z diagnostyką
  */
 void sendUSBHeartbeat() {
-  Serial.print("[HB] USB Mode | Uptime: ");
+  Serial.print(F("[HB] USB Mode | Uptime: "));
   Serial.print(millis() / 1000);
-  Serial.print("s | Err: ");
+  Serial.print(F("s | Err: "));
   Serial.print(errorCount);
-  Serial.print("/Warn: ");
+  Serial.print(F("/Warn: "));
   Serial.print(warningCount);
   
   if (sensorErrors.consecutive_failures > 0) {
-    Serial.print(" | SensorFail: ");
+    Serial.print(F(" | SensorFail: "));
     Serial.print(sensorErrors.consecutive_failures);
   }
   
   uint16_t ram = getFreeRam();
   if (ram < 200) {
-    Serial.print(" | [LOW RAM] ");
+    Serial.print(F(" | [LOW RAM] "));
   }
-  Serial.print(" | RAM: ");
+  Serial.print(F(" | RAM: "));
   Serial.print(ram);
-  Serial.println("B");
+  Serial.println(F("B"));
 }
 
 // ============================================================================
@@ -762,11 +762,11 @@ void handleEthernetServer() {
       request.startsWith("GET /fan/") ||
       request.startsWith("GET /pump/") ||
       request.startsWith("GET /api/cmd?")) {
-    client.println("HTTP/1.1 403 Forbidden");
-    client.println("Content-Type: application/json");
-    client.println("Connection: close");
+    client.println(F("HTTP/1.1 403 Forbidden"));
+    client.println(F("Content-Type: application/json"));
+    client.println(F("Connection: close"));
     const char* errorBody = "{\"error\":\"legacy_control_disabled\"}";
-    client.print("Content-Length: ");
+    client.print(F("Content-Length: "));
     client.println(strlen(errorBody));
     client.println();
     client.print(errorBody);
@@ -787,8 +787,8 @@ void handleEthernetServer() {
     sendHTTPResponse(client, "text/html", page);
   }
   else {
-    client.println("HTTP/1.1 404 Not Found");
-    client.println("Connection: close");
+    client.println(F("HTTP/1.1 404 Not Found"));
+    client.println(F("Connection: close"));
     client.println();
     client.stop();
   }
@@ -798,22 +798,22 @@ void handleEthernetServer() {
  * Wysyłanie heartbeat przez Ethernet (log) z diagnostyką
  */
 void sendEthernetHeartbeat() {
-  Serial.print("[HB] ETH Mode | IP: ");
+  Serial.print(F("[HB] ETH Mode | IP: "));
   Serial.print(Ethernet.localIP());
-  Serial.print(" | Uptime: ");
+  Serial.print(F(" | Uptime: "));
   Serial.print(millis() / 1000);
-  Serial.print("s | Err: ");
+  Serial.print(F("s | Err: "));
   Serial.print(errorCount);
-  Serial.print("/Warn: ");
+  Serial.print(F("/Warn: "));
   Serial.print(warningCount);
   
   uint16_t ram = getFreeRam();
   if (ram < 200) {
-    Serial.print(" | [LOW RAM] ");
+    Serial.print(F(" | [LOW RAM] "));
   }
-  Serial.print(" | RAM: ");
+  Serial.print(F(" | RAM: "));
   Serial.print(ram);
-  Serial.println("B");
+  Serial.println(F("B"));
 }
 
 // ============================================================================
@@ -830,12 +830,12 @@ void setup() {
     delay(10);
   }
   
-  Serial.println("");
-  Serial.println("=== ApiaryGuard Nano ===");
-  Serial.println("Dual Mode: USB + Ethernet");
-  Serial.println("Priority: USB > Ethernet");
-  Serial.println("Version: 2.1 with Debug & Error Handling");
-  Serial.println("");
+  Serial.println(F(""));
+  Serial.println(F("=== ApiaryGuard Nano ==="));
+  Serial.println(F("Dual Mode: USB + Ethernet"));
+  Serial.println(F("Priority: USB > Ethernet"));
+  Serial.println(F("Version: 2.1 with Debug & Error Handling"));
+  Serial.println(F(""));
   
   // Sprawdź dostępność USB
   usbConnected = detectUSB();
@@ -867,41 +867,41 @@ void setup() {
   Wire.begin();
   Wire.beginTransmission(0x59);
   sgpConnected = (Wire.endTransmission() == 0);
-  Serial.print("SGP41: ");
+  Serial.print(F("SGP41: "));
   Serial.println(sgpConnected ? "OK" : "Not found");
   
   // Automatyczna detekcja trybu komunikacji
   // PRIORYTET: USB > Ethernet
   if (usbConnected) {
     currentMode = MODE_USB;
-    Serial.println("");
-    Serial.println(">>> Tryb: USB <<<");
-    Serial.println("Send HELP for commands.");
-    Serial.println("");
+    Serial.println(F(""));
+    Serial.println(F(">>> Tryb: USB <<<"));
+    Serial.println(F("Send HELP for commands."));
+    Serial.println(F(""));
   } else {
     // Spróbuj Ethernet
     ethernetAvailable = initEthernet();
     if (ethernetAvailable) {
       currentMode = MODE_ETHERNET;
-      Serial.println("");
-      Serial.println(">>> Tryb: ETHERNET <<<");
-      Serial.println("");
+      Serial.println(F(""));
+      Serial.println(F(">>> Tryb: ETHERNET <<<"));
+      Serial.println(F(""));
     } else {
       currentMode = MODE_NONE;
-      Serial.println("");
-      Serial.println(">>> Brak dostepnej komunikacji <<<");
-      Serial.println("");
+      Serial.println(F(""));
+      Serial.println(F(">>> Brak dostepnej komunikacji <<<"));
+      Serial.println(F(""));
     }
   }
   
-  Serial.print("RAM free: ");
+  Serial.print(F("RAM free: "));
   Serial.println(getFreeRam());
-  Serial.print("Error/Warning counters: ");
+  Serial.print(F("Error/Warning counters: "));
   Serial.print(errorCount);
-  Serial.print("/");
+  Serial.print(F("/"));
   Serial.println(warningCount);
-  Serial.println("=======================");
-  Serial.println("");
+  Serial.println(F("======================="));
+  Serial.println(F(""));
 }
 
 // ============================================================================
@@ -924,13 +924,13 @@ void loop() {
       lastSensorRead = now;
       
       // Debug output
-      Serial.print("[SENSOR] T:"); Serial.print(sensors.temp_raw);
-      Serial.print(" H:"); Serial.print(sensors.hum_raw);
-      Serial.print(" W:"); Serial.print(sensors.weight_raw);
-      Serial.print(" A:"); Serial.print(sensors.audio_raw);
-      Serial.print(" V:"); Serial.print(sensors.vibration_raw);
-      Serial.print(" CO2:"); Serial.print(sensors.co2_raw);
-      Serial.print(" VOC:"); Serial.println(sensors.voc_raw);
+      Serial.print(F("[SENSOR] T:")); Serial.print(sensors.temp_raw);
+      Serial.print(F(" H:")); Serial.print(sensors.hum_raw);
+      Serial.print(F(" W:")); Serial.print(sensors.weight_raw);
+      Serial.print(F(" A:")); Serial.print(sensors.audio_raw);
+      Serial.print(F(" V:")); Serial.print(sensors.vibration_raw);
+      Serial.print(F(" CO2:")); Serial.print(sensors.co2_raw);
+      Serial.print(F(" VOC:")); Serial.println(sensors.voc_raw);
     }
     
     // Heartbeat
@@ -947,10 +947,10 @@ void loop() {
       lastSensorRead = now;
       
       // Debug output przez Serial (jeśli dostępny)
-      Serial.print("[SENSOR] T:"); Serial.print(sensors.temp_raw);
-      Serial.print(" H:"); Serial.print(sensors.hum_raw);
-      Serial.print(" W:"); Serial.print(sensors.weight_raw);
-      Serial.print(" RAM:"); Serial.println(sensors.free_ram);
+      Serial.print(F("[SENSOR] T:")); Serial.print(sensors.temp_raw);
+      Serial.print(F(" H:")); Serial.print(sensors.hum_raw);
+      Serial.print(F(" W:")); Serial.print(sensors.weight_raw);
+      Serial.print(F(" RAM:")); Serial.println(sensors.free_ram);
     }
     
     // Obsługa serwera HTTP
@@ -966,8 +966,8 @@ void loop() {
   else {
     // Spróbuj ponownie wykryć USB
     if (!usbConnected && detectUSB()) {
-      Serial.println("");
-      Serial.println("USB podlaczono! Przelaczanie w tryb USB...");
+      Serial.println(F(""));
+      Serial.println(F("USB podlaczono! Przelaczanie w tryb USB..."));
       currentMode = MODE_USB;
       usbConnected = true;
     }
@@ -975,8 +975,8 @@ void loop() {
     else if (!ethernetAvailable) {
       ethernetAvailable = initEthernet();
       if (ethernetAvailable) {
-        Serial.println("");
-        Serial.println("Ethernet dostepny! Przelaczanie w tryb ETH...");
+        Serial.println(F(""));
+        Serial.println(F("Ethernet dostepny! Przelaczanie w tryb ETH..."));
         currentMode = MODE_ETHERNET;
       }
     }
