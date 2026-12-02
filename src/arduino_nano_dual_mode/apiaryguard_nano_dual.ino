@@ -606,21 +606,21 @@ void handleUSBCommand(String cmd) {
   if (cmd.startsWith("SET_HEATER:")) {
     int val = cmd.substring(11).toInt();
     setPWM(HEATER_PWM, val, 0);
-    Serial.println("OK: Heater=" + String(val));
+    Serial.print(F("OK: Heater=")); Serial.println(val);
   } else if (cmd.startsWith("SET_FAN:")) {
     int val = cmd.substring(8).toInt();
     setPWM(FAN_PWM, val, 1);
-    Serial.println("OK: Fan=" + String(val));
+    Serial.print(F("OK: Fan=")); Serial.println(val);
   } else if (cmd.startsWith("SET_PUMP:")) {
     int val = cmd.substring(9).toInt();
     setPWM(PUMP_PWM, val, 2);
-    Serial.println("OK: Pump=" + String(val));
+    Serial.print(F("OK: Pump=")); Serial.println(val);
   } else if (cmd.startsWith("SET_RELAY1:")) {
     setRelay(RELAY_1, cmd.substring(11).toInt());
-    Serial.println("OK: Relay1=" + String(sensors.relay1_state));
+    Serial.print(F("OK: Relay1=")); Serial.println(sensors.relay1_state);
   } else if (cmd.startsWith("SET_RELAY2:")) {
     setRelay(RELAY_2, cmd.substring(11).toInt());
-    Serial.println("OK: Relay2=" + String(sensors.relay2_state));
+    Serial.print(F("OK: Relay2=")); Serial.println(sensors.relay2_state);
   } else if (cmd.startsWith("CALIB_WEIGHT")) {
     weightOffset = readHX711Raw();
     Serial.println(F("OK: Weight calibrated"));
