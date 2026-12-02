@@ -780,16 +780,28 @@ void handleEthernetServer() {
   while (!client.available() && (millis() - timeout < 1000)) delay(1);
   if (!client.available()) { client.stop(); return; }
   
-  String request = client.readStringUntil('\r');
-  client.readStringUntil('\n');
+  char request[96];
+  size_t used = 0;
+  bool complete = false;
+  unsigned long started = millis();
+  while (millis() - started < 1000 && client.connected()) {
+    if (!client.available()) { delay(1); continue; }
+    int ch = client.read();
+    if (ch == '\n') { complete = true; break; }
+    if (ch == '\r') continue;
+    if (ch < 32 || ch > 126 || used >= sizeof(request) - 1) break;
+    request[used++] = (char)ch;
+  }
+  if (!complete) { client.stop(); return; }
+  request[used] = '\0';
   
   // Legacy HTTP actuator routes were unauthenticated GET requests and had
   // no Nano-side safety interlock. Fail closed until the authenticated command
   // protocol and independent actuator safety checks are implemented.
-  if (request.startsWith("GET /heater/") ||
-      request.startsWith("GET /fan/") ||
-      request.startsWith("GET /pump/") ||
-      request.startsWith("GET /api/cmd?")) {
+  if (strncmp(request, "GET /heater/", 12) == 0 ||
+      strncmp(request, "GET /fan/", 9) == 0 ||
+      strncmp(request, "GET /pump/", 10) == 0 ||
+      strncmp(request, "GET /api/cmd?", 13) == 0) {
     client.println(F("HTTP/1.1 403 Forbidden"));
     client.println(F("Content-Type: application/json"));
     client.println(F("Connection: close"));
@@ -801,12 +813,12 @@ void handleEthernetServer() {
     client.stop();
   }
   // API RAW
-  else if (request.indexOf("/api/raw") >= 0 || request.indexOf("/status") >= 0) {
+  else if (strstr(request, "/api/raw") != nullptr || strstr(request, "/status") != nullptr) {
     readAllSensors();
     sendEthernetJSON(client);
   }
   // Strona główna
-  else if (request == "GET / HTTP/1.1" || request.indexOf("/index.html") >= 0) {
+  else if (strcmp(request, "GET / HTTP/1.1") == 0 || strstr(request, "/index.html") != nullptr) {
     static const char page[] PROGMEM =
       "<!doctype html><meta charset=utf-8><title>ApiaryGuard Nano</title>"
       "<h1>ApiaryGuard Nano</h1><pre id=d>Loading...</pre>"
