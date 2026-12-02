@@ -733,33 +733,27 @@ void sendUSBHeartbeat() {
  * Wysyłanie JSON przez Ethernet
  */
 void sendEthernetJSON(EthernetClient& client) {
-  char body[240];
-  int n = snprintf(body, sizeof(body),
-    "{\"temp_raw\":%.1f,\"hum_raw\":%.1f,\"weight_raw\":%ld,"
-    "\"audio_raw\":%d,\"vibration_raw\":%d,\"co2_raw\":%d,"
-    "\"voc_raw\":%d,\"heater_pwm\":%u,\"fan_pwm\":%u,"
-    "\"pump_pwm\":%u,\"relay1\":%u,\"relay2\":%u,"
-    "\"timestamp\":%lu,\"free_ram\":%u}",
-    sensors.temp_raw, sensors.hum_raw, sensors.weight_raw,
-    sensors.audio_raw, sensors.vibration_raw, sensors.co2_raw,
-    sensors.voc_raw, sensors.heater_pwm, sensors.fan_pwm,
-    sensors.pump_pwm, sensors.relay1_state, sensors.relay2_state,
-    sensors.timestamp, sensors.free_ram);
-  if (n <= 0 || n >= (int)sizeof(body)) {
-    client.println(F("HTTP/1.1 500 Internal Server Error"));
-    client.println(F("Content-Length: 0"));
-    client.println(F("Connection: close"));
-    client.println();
-    client.stop();
-    return;
-  }
   client.println(F("HTTP/1.1 200 OK"));
   client.println(F("Content-Type: application/json"));
   client.println(F("Connection: close"));
-  client.print(F("Content-Length: "));
-  client.println(n > 0 ? n : 0);
   client.println();
-  if (n > 0 && n < (int)sizeof(body)) client.write((const uint8_t*)body, n);
+  client.print(F("{\"temp_raw\":"));
+  if (isnan(sensors.temp_raw) || isinf(sensors.temp_raw)) client.print(F("null")); else client.print(sensors.temp_raw, 1);
+  client.print(F(",\"hum_raw\":"));
+  if (isnan(sensors.hum_raw) || isinf(sensors.hum_raw)) client.print(F("null")); else client.print(sensors.hum_raw, 1);
+  client.print(F(",\"weight_raw\":"));
+  if (weightAvailable) client.print(sensors.weight_raw); else client.print(F("null"));
+  client.print(F(",\"weight_calibrated\":false,\"co2_raw\":null,\"co2_available\":false,\"voc_raw\":null,\"voc_available\":false"));
+  client.print(F(",\"audio_raw\":")); client.print(sensors.audio_raw);
+  client.print(F(",\"vibration_raw\":")); client.print(sensors.vibration_raw);
+  client.print(F(",\"heater_pwm\":")); client.print(sensors.heater_pwm);
+  client.print(F(",\"fan_pwm\":")); client.print(sensors.fan_pwm);
+  client.print(F(",\"pump_pwm\":")); client.print(sensors.pump_pwm);
+  client.print(F(",\"relay1\":")); client.print(sensors.relay1_state);
+  client.print(F(",\"relay2\":")); client.print(sensors.relay2_state);
+  client.print(F(",\"timestamp\":")); client.print(sensors.timestamp);
+  client.print(F(",\"free_ram\":")); client.print(sensors.free_ram);
+  client.println('}');
   client.stop();
 }
 
