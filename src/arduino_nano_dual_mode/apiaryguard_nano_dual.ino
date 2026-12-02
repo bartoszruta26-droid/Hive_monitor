@@ -600,33 +600,32 @@ void sendUSBData() {
 /**
  * Obsługa komend USB
  */
-void handleUSBCommand(String cmd) {
-  cmd.trim();
+void handleUSBCommand(const char* cmd) {
   
-  if (cmd.startsWith("SET_HEATER:")) {
-    int val = cmd.substring(11).toInt();
+  if (strncmp(cmd, "SET_HEATER:", 11) == 0) {
+    int val = atol(cmd + 11);
     setPWM(HEATER_PWM, val, 0);
     Serial.print(F("OK: Heater=")); Serial.println(val);
-  } else if (cmd.startsWith("SET_FAN:")) {
-    int val = cmd.substring(8).toInt();
+  } else if (strncmp(cmd, "SET_FAN:", 8) == 0) {
+    int val = atol(cmd + 8);
     setPWM(FAN_PWM, val, 1);
     Serial.print(F("OK: Fan=")); Serial.println(val);
-  } else if (cmd.startsWith("SET_PUMP:")) {
-    int val = cmd.substring(9).toInt();
+  } else if (strncmp(cmd, "SET_PUMP:", 9) == 0) {
+    int val = atol(cmd + 9);
     setPWM(PUMP_PWM, val, 2);
     Serial.print(F("OK: Pump=")); Serial.println(val);
-  } else if (cmd.startsWith("SET_RELAY1:")) {
-    setRelay(RELAY_1, cmd.substring(11).toInt());
+  } else if (strncmp(cmd, "SET_RELAY1:", 11) == 0) {
+    setRelay(RELAY_1, atol(cmd + 11));
     Serial.print(F("OK: Relay1=")); Serial.println(sensors.relay1_state);
-  } else if (cmd.startsWith("SET_RELAY2:")) {
-    setRelay(RELAY_2, cmd.substring(11).toInt());
+  } else if (strncmp(cmd, "SET_RELAY2:", 11) == 0) {
+    setRelay(RELAY_2, atol(cmd + 11));
     Serial.print(F("OK: Relay2=")); Serial.println(sensors.relay2_state);
-  } else if (cmd.startsWith("CALIB_WEIGHT")) {
+  } else if (strcmp(cmd, "CALIB_WEIGHT") == 0) {
     weightOffset = readHX711Raw();
     Serial.println(F("OK: Weight calibrated"));
-  } else if (cmd == "STATUS") {
+  } else if (strcmp(cmd, "STATUS") == 0) {
     sendUSBData();
-  } else if (cmd == "HELP") {
+  } else if (strcmp(cmd, "HELP") == 0) {
     Serial.println(F("Commands:"));
     Serial.println(F("  SET_HEATER:<0-255>"));
     Serial.println(F("  SET_FAN:<0-255>"));
@@ -655,7 +654,7 @@ void handleUSBInput() {
         Serial.println(F("ERR: Command too long"));
       } else if (cmdIndex > 0) {
         cmdBuffer[cmdIndex] = '\0';
-        String cmd = String(cmdBuffer);
+        const char* cmd = cmdBuffer;
         cmdIndex = 0;
         Serial.print(F("> "));
         Serial.println(cmd);
