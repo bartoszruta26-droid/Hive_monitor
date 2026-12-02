@@ -712,6 +712,14 @@ void sendEthernetJSON(EthernetClient& client) {
     sensors.voc_raw, sensors.heater_pwm, sensors.fan_pwm,
     sensors.pump_pwm, sensors.relay1_state, sensors.relay2_state,
     sensors.timestamp, sensors.free_ram);
+  if (n <= 0 || n >= (int)sizeof(body)) {
+    client.println(F("HTTP/1.1 500 Internal Server Error"));
+    client.println(F("Content-Length: 0"));
+    client.println(F("Connection: close"));
+    client.println();
+    client.stop();
+    return;
+  }
   client.println(F("HTTP/1.1 200 OK"));
   client.println(F("Content-Type: application/json"));
   client.println(F("Connection: close"));
