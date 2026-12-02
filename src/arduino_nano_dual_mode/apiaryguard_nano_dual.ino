@@ -128,7 +128,8 @@ struct RawSensorData {
 } sensors;
 
 long weightOffset = 0;
-float weightScale = 1.0;
+bool weightAvailable = false;
+const long HX711_TIMEOUT = 2147483647L;
 bool sgpConnected = false;
 
 // Bufor wejściowy dla komend USB
@@ -292,7 +293,7 @@ void initHX711() {
   delay(100);
   
   long offset = readHX711Raw();
-  if (offset == 0) {
+  if (offset == HX711_TIMEOUT) {
     logError("HX711", "Failed to initialize - check wiring");
     sensorErrors.hx711_errors = MAX_CONSECUTIVE_FAILURES;
   } else {
@@ -309,7 +310,7 @@ void initHX711() {
 long readHX711Raw() {
   unsigned long timeout = millis();
   while (digitalRead(HX711_DT) && (millis() - timeout < 200));
-  if (digitalRead(HX711_DT)) return 0;
+  if (digitalRead(HX711_DT)) return HX711_TIMEOUT;
   
   long value = 0;
   for (int i = 0; i < 24; i++) {
@@ -321,6 +322,7 @@ long readHX711Raw() {
   digitalWrite(HX711_SCK, HIGH);
   digitalWrite(HX711_SCK, LOW);
   
+  if (value & 0x800000L) value -= 0x1000000L;
   return value;
 }
 
@@ -329,7 +331,7 @@ long readHX711Raw() {
  */
 long readHX711() {
   long raw = readHX711Raw();
-  return (long)((raw - weightOffset) * weightScale);
+  return raw == HX711_TIMEOUT ? HX711_TIMEOUT : raw - weightOffset;
 }
 
 /**
@@ -499,7 +501,8 @@ void readAllSensors() {
   
   // HX711
   long weightVal = readHX711();
-  if (weightVal != 0 || sensorErrors.hx711_errors == 0) {
+  weightAvailable = weightVal != HX711_TIMEOUT;
+  if (weightAvailable) {
     sensors.weight_raw = weightVal;
     resetSensorError(sensorErrors.hx711_errors);
     successCount++;
@@ -582,7 +585,9 @@ void readAllSensors() {
 void sendUSBData() {
   Serial.print(F("{\"temp\":")); Serial.print(sensors.temp_raw, 1);
   Serial.print(F(",\"hum\":")); Serial.print(sensors.hum_raw, 1);
-  Serial.print(F(",\"weight\":")); Serial.print(sensors.weight_raw);
+  Serial.print(F(",\"weight_raw\":"));
+  if (weightAvailable) Serial.print(sensors.weight_raw); else Serial.print(F("null"));
+  Serial.print(F(",\"weight_calibrated\":false"));
   Serial.print(F(",\"audio\":")); Serial.print(sensors.audio_raw);
   Serial.print(F(",\"vibration\":")); Serial.print(sensors.vibration_raw);
   Serial.print(F(",\"co2\":null,\"co2_available\":false"));
@@ -641,8 +646,11 @@ void handleUSBCommand(const char* cmd) {
     setRelay(RELAY_2, val);
     Serial.print(F("OK: Relay2=")); Serial.println(sensors.relay2_state);
   } else if (strcmp(cmd, "CALIB_WEIGHT") == 0) {
-    weightOffset = readHX711Raw();
-    Serial.println(F("OK: Weight calibrated"));
+    long offset = readHX711Raw();
+    if (offset == HX711_TIMEOUT) { Serial.println(F("ERR: HX711 unavailable")); return; }
+    weightOffset = offset;
+    weightAvailable = false;
+    Serial.println(F("OK: Weight tared"));
   } else if (strcmp(cmd, "STATUS") == 0) {
     sendUSBData();
   } else if (strcmp(cmd, "HELP") == 0) {
