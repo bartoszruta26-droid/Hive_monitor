@@ -645,23 +645,29 @@ void handleUSBCommand(String cmd) {
  * Obsługa wejścia USB
  */
 void handleUSBInput() {
+  static bool discardLine = false;
   while (Serial.available()) {
     char c = Serial.read();
-    
     if (c == '\n' || c == '\r') {
-      if (cmdIndex > 0) {
+      if (discardLine) {
+        discardLine = false;
+        cmdIndex = 0;
+        Serial.println(F("ERR: Command too long"));
+      } else if (cmdIndex > 0) {
         cmdBuffer[cmdIndex] = '\0';
         String cmd = String(cmdBuffer);
         cmdIndex = 0;
-        
         Serial.print(F("> "));
         Serial.println(cmd);
         handleUSBCommand(cmd);
-        Serial.println(F(""));
+        Serial.println();
       }
-    } else {
+    } else if (!discardLine) {
       if (cmdIndex < CMD_BUFFER_SIZE - 1) {
         cmdBuffer[cmdIndex++] = c;
+      } else {
+        discardLine = true;
+        cmdIndex = 0;
       }
     }
   }
