@@ -585,8 +585,8 @@ void sendUSBData() {
   Serial.print(F(",\"weight\":")); Serial.print(sensors.weight_raw);
   Serial.print(F(",\"audio\":")); Serial.print(sensors.audio_raw);
   Serial.print(F(",\"vibration\":")); Serial.print(sensors.vibration_raw);
-  Serial.print(F(",\"co2\":")); Serial.print(sensors.co2_raw);
-  Serial.print(F(",\"voc\":")); Serial.print(sensors.voc_raw);
+  Serial.print(F(",\"co2\":null,\"co2_available\":false"));
+  Serial.print(F(",\"voc\":null,\"voc_available\":false"));
   Serial.print(F(",\"heater\":")); Serial.print(sensors.heater_pwm);
   Serial.print(F(",\"fan\":")); Serial.print(sensors.fan_pwm);
   Serial.print(F(",\"pump\":")); Serial.print(sensors.pump_pwm);
