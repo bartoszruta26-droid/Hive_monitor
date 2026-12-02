@@ -600,25 +600,45 @@ void sendUSBData() {
 /**
  * Obsługa komend USB
  */
+static bool parseUSBValue(const char* input, unsigned int maximum, int& value) {
+  if (!*input) return false;
+  unsigned int parsed = 0;
+  while (*input) {
+    if (*input < '0' || *input > '9') return false;
+    unsigned int digit = *input++ - '0';
+    if (parsed > maximum / 10 || (parsed == maximum / 10 && digit > maximum % 10)) return false;
+    parsed = parsed * 10 + digit;
+  }
+  value = (int)parsed;
+  return true;
+}
+
 void handleUSBCommand(const char* cmd) {
   
   if (strncmp(cmd, "SET_HEATER:", 11) == 0) {
-    int val = atol(cmd + 11);
+    int val;
+    if (!parseUSBValue(cmd + 11, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(HEATER_PWM, val, 0);
     Serial.print(F("OK: Heater=")); Serial.println(val);
   } else if (strncmp(cmd, "SET_FAN:", 8) == 0) {
-    int val = atol(cmd + 8);
+    int val;
+    if (!parseUSBValue(cmd + 8, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(FAN_PWM, val, 1);
     Serial.print(F("OK: Fan=")); Serial.println(val);
   } else if (strncmp(cmd, "SET_PUMP:", 9) == 0) {
-    int val = atol(cmd + 9);
+    int val;
+    if (!parseUSBValue(cmd + 9, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(PUMP_PWM, val, 2);
     Serial.print(F("OK: Pump=")); Serial.println(val);
   } else if (strncmp(cmd, "SET_RELAY1:", 11) == 0) {
-    setRelay(RELAY_1, atol(cmd + 11));
+    int val;
+    if (!parseUSBValue(cmd + 11, 1, val)) { Serial.println(F("ERR: Invalid relay state")); return; }
+    setRelay(RELAY_1, val);
     Serial.print(F("OK: Relay1=")); Serial.println(sensors.relay1_state);
   } else if (strncmp(cmd, "SET_RELAY2:", 11) == 0) {
-    setRelay(RELAY_2, atol(cmd + 11));
+    int val;
+    if (!parseUSBValue(cmd + 11, 1, val)) { Serial.println(F("ERR: Invalid relay state")); return; }
+    setRelay(RELAY_2, val);
     Serial.print(F("OK: Relay2=")); Serial.println(sensors.relay2_state);
   } else if (strcmp(cmd, "CALIB_WEIGHT") == 0) {
     weightOffset = readHX711Raw();
