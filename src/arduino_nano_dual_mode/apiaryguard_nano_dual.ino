@@ -399,9 +399,11 @@ void setRelay(int relay, bool state) {
  * Odczyt SGP41 przez I2C z error handlingiem
  */
 bool readSGP41() {
+  // SGP41 does not measure CO2. Until its measurement protocol is
+  // validated, expose unavailable readings rather than synthetic data.
+  sensors.co2_raw = -1;
+  sensors.voc_raw = -1;
   if (!sgpConnected) {
-    sensors.co2_raw = 400 + random(0, 200);
-    sensors.voc_raw = 50 + random(0, 100);
     return false;
   }
   
@@ -437,16 +439,9 @@ bool readSGP41() {
     data[i] = Wire.read();
   }
   
-  // Validate data
-  if (data[2] != ((data[0] * 256 + data[1]) >> 8 & 0xFF)) {
-    logWarning("SGP41", "CRC check failed for CO2");
-  }
-  
-  sensors.co2_raw = data[0] * 256 + data[1];
-  sensors.voc_raw = data[3] * 256 + data[4];
-  
-  resetSensorError(sensorErrors.sgp41_errors);
-  return true;
+  // The legacy command and response mapping are not validated for SGP41.
+  // Fail closed rather than publish raw gas signals as CO2 or VOC indices.
+  return false;
 }
 
 /**
