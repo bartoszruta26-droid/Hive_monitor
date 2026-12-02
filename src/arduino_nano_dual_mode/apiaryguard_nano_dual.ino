@@ -401,48 +401,10 @@ void setRelay(int relay, bool state) {
  * Odczyt SGP41 przez I2C z error handlingiem
  */
 bool readSGP41() {
-  // SGP41 does not measure CO2. Until its measurement protocol is
-  // validated, expose unavailable readings rather than synthetic data.
+  // No validated SGP41 measurement implementation yet. Do not send
+  // unsupported commands or publish fabricated gas measurements.
   sensors.co2_raw = -1;
   sensors.voc_raw = -1;
-  if (!sgpConnected) {
-    return false;
-  }
-  
-  Wire.beginTransmission(0x59);
-  Wire.write((uint8_t)0x21);
-  Wire.write((uint8_t)0x08);
-  uint8_t err = Wire.endTransmission();
-  
-  if (err != 0) {
-    sensorErrors.sgp41_errors++;
-    #if DEBUG_ENABLED
-    Serial.print(F("[SGP41] I2C write error: "));
-    Serial.println(err);
-    #endif
-    return false;
-  }
-  
-  delay(50);
-  int available = Wire.requestFrom(0x59, (uint8_t)6);
-  
-  if (available < 6) {
-    sensorErrors.sgp41_errors++;
-    #if DEBUG_ENABLED
-    Serial.print(F("[SGP41] I2C read error: got "));
-    Serial.print(available);
-    Serial.println(F(" bytes, expected 6"));
-    #endif
-    return false;
-  }
-  
-  uint8_t data[6];
-  for (int i = 0; i < 6; i++) {
-    data[i] = Wire.read();
-  }
-  
-  // The legacy command and response mapping are not validated for SGP41.
-  // Fail closed rather than publish raw gas signals as CO2 or VOC indices.
   return false;
 }
 
