@@ -326,6 +326,10 @@ async function fetchHiveData() {
 // ============================================================================
 // RENDEROWANIE DASHBOARDU
 // ============================================================================
+function formatSensorReading(value, decimals) {
+    return Number.isFinite(value) ? value.toFixed(decimals) : '--';
+}
+
 function renderDashboard() {
     const hiveCardsContainer = document.getElementById('hiveCards');
     
@@ -367,17 +371,17 @@ function renderDashboard() {
                 
                 <div class="metric-grid">
                     <div class="metric-item">
-                        <div class="metric-value">${hive.temperature?.toFixed(1) ?? '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.temperature, 1)}</div>
                         <div class="metric-label">Temperatura</div>
                         <div class="metric-unit">°C</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.humidity?.toFixed(1) ?? '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.humidity, 1)}</div>
                         <div class="metric-label">Wilgotność</div>
                         <div class="metric-unit">%RH</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.weight?.toFixed(3) ?? '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.weight, 3)}</div>
                         <div class="metric-label">Waga</div>
                         <div class="metric-unit">kg</div>
                     </div>
@@ -774,17 +778,17 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <div class="metric-grid" style="margin-bottom: 1rem;">
                     <div class="metric-item">
-                        <div class="metric-value">${hive.temperature?.toFixed(1) || '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.temperature, 1)}</div>
                         <div class="metric-label">Temperatura</div>
                         <div class="metric-unit">°C</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.humidity?.toFixed(1) || '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.humidity, 1)}</div>
                         <div class="metric-label">Wilgotność</div>
                         <div class="metric-unit">%RH</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.weight?.toFixed(3) || '--'}</div>
+                        <div class="metric-value">${formatSensorReading(hive.weight, 3)}</div>
                         <div class="metric-label">Waga</div>
                         <div class="metric-unit">kg</div>
                     </div>

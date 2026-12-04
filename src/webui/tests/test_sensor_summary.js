@@ -33,6 +33,21 @@ function card(hive) {
 }
 
 const tests = [
+    ['cards and details only format finite numeric temperature, humidity and weight', () => {
+        for (const value of [0, NaN, Infinity, '25', null, undefined]) {
+            const dash = card({ temperature: value, humidity: value, weight: value });
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            for (const [label, digits] of [['Temperatura', 1], ['Wilgotność', 1], ['Waga', 3]]) {
+                const expected = value === 0 ? '0[.]' + '0'.repeat(digits) : '--';
+                const metric = new RegExp(
+                    '<div class="metric-value">' + expected +
+                    '</div>\\s*<div class="metric-label">' + label + '</div>'
+                );
+                assert.match(dash, metric);
+                assert.match(detailsContent.innerHTML, metric);
+            }
+        }
+    }],
     ['CO2 card requires confirmed availability and no placeholder ppm', () => {
         for (const available of [false, null, undefined, 'true', 1]) {
             assert.doesNotMatch(card({ co2_available: available, co2_eq: 650 }),
