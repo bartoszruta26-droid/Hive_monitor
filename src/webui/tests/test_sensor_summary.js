@@ -33,6 +33,20 @@ function card(hive) {
 }
 
 const tests = [
+    ['CO2 card requires confirmed availability and no placeholder ppm', () => {
+        for (const available of [false, null, undefined, 'true', 1]) {
+            assert.doesNotMatch(card({ co2_available: available, co2_eq: 650 }),
+                                /badge-co2/);
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.doesNotMatch(detailsContent.innerHTML, /badge-co2/);
+        }
+        assert.match(card({ co2_available: true, co2_eq: 650 }), /CO₂: 650 ppm</);
+        for (const missing of [null, undefined, NaN, Infinity, -1, 0, '650']) {
+            const dash = card({ co2_available: true, co2_eq: missing });
+            assert.match(dash, /CO₂: brak odczytu</);
+            assert.doesNotMatch(dash, / ppm</);
+        }
+    }],
     ['battery details and dashboard distinguish zero percent from unavailable', () => {
         for (const [value, expected] of [[0, '0'], [100, '100'], [null, '--'], [undefined, '--']]) {
             const dash = card({ battery_level: value });
