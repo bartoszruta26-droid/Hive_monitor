@@ -86,9 +86,13 @@ require(not unvalidated_struct_fields,
         ", ".join(sorted(unvalidated_struct_fields)))
 
 boolean_struct_fields = {name for kind, name, _, _ in struct_fields if kind == "bool"}
-require(boolean_struct_fields == {"is_precomputed", "is_online"} and
-        all(field in measurement_validation for field in boolean_struct_fields),
-        "every boolean HiveData field must have an explicit boolean validator")
+# weight_calibrated_available is internal metadata derived exclusively from the
+# presence of the validated `weight` field. It is not accepted from input JSON.
+external_boolean_fields = {"is_precomputed", "is_online"}
+require(boolean_struct_fields == external_boolean_fields | {"weight_calibrated_available"} and
+        all(field in measurement_validation for field in external_boolean_fields) and
+        'data.weight_calibrated_available = !weightKgField.empty();' in collector,
+        "public booleans must be validated and internal calibrated state derived from weight")
 
 require("lifecycle_mutex_" in database_header and "accepting_" in database_header,
         "SQLite lifecycle must serialize initialization, producers and shutdown")
