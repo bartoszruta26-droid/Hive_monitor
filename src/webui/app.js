@@ -355,6 +355,9 @@ function renderDashboard() {
         const motionText = (motion === true || motion === 1) ? 'TAK'
             : (motion === false || motion === 0) ? 'NIE' : '--';
         
+        const co2Text = Number.isFinite(hive.co2_eq) && hive.co2_eq > 0
+            ? `${hive.co2_eq} ppm` : 'brak odczytu';
+
         return `
             <div class="card">
                 <div class="card-header">
@@ -387,7 +390,7 @@ function renderDashboard() {
                 
                 <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <span class="sensor-badge badge-co2">CO₂: ${hive.co2_eq || '--'} ppm</span>
+                        ${hive.co2_available === true ? `<span class="sensor-badge badge-co2">CO₂: ${co2Text}</span>` : ''}
                         <span class="sensor-badge badge-audio">VOC: ${Number.isFinite(hive.voc_idx) ? hive.voc_idx : '--'}</span>
                         <span class="sensor-badge badge-radar">Ruch: ${motionText}</span>
                     </div>
