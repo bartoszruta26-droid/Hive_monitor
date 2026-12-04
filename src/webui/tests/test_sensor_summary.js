@@ -82,6 +82,17 @@ const tests = [
                 'unexpected motion label for ' + String(value));
         }
     }],
+    ['audio availability agrees between a dashboard card and its details', () => {
+        for (const value of [null, undefined, 0, -5, NaN, Infinity, '25']) {
+            const dash = card({ audio_dominant_freq: value });
+            assert.doesNotMatch(dash, /<strong>Audio:<\/strong>/);
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.doesNotMatch(detailsContent.innerHTML, /badge-audio/);
+        }
+        assert.match(card({ audio_dominant_freq: 25 }), /<strong>Audio:<\/strong> 25 Hz/);
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.match(detailsContent.innerHTML, /badge-audio/);
+    }],
     ['VOC distinguishes zero from unavailable', () => {
         assert.match(card({ voc_idx: 0 }), /VOC: 0</);
         assert.match(card({ voc_idx: null }), /VOC: --</);

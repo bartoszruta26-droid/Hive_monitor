@@ -326,6 +326,10 @@ async function fetchHiveData() {
 // ============================================================================
 // RENDEROWANIE DASHBOARDU
 // ============================================================================
+function hasAudioReading(value) {
+    return Number.isFinite(value) && value > 0;
+}
+
 function formatSensorReading(value, decimals) {
     return Number.isFinite(value) ? value.toFixed(decimals) : '--';
 }
@@ -400,7 +404,7 @@ function renderDashboard() {
                     </div>
                 </div>
                 
-                ${hive.audio_dominant_freq ? `
+                ${hasAudioReading(hive.audio_dominant_freq) ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
                     <strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | 
                     Rojenie: ${Number.isFinite(hive.swarm_probability) ? `${(hive.swarm_probability * 100).toFixed(1)}%` : '--'}
@@ -816,7 +820,7 @@ function viewHiveDetails(hiveId) {
                         <span class="sensor-badge badge-weight">Waga</span>
                         <span class="sensor-badge badge-bat">Bateria</span>
                         ${hive.co2_available === true ? '<span class="sensor-badge badge-co2">CO₂</span>' : ''}
-                        ${hive.audio_dominant_freq !== undefined ? '<span class="sensor-badge badge-audio">Audio</span>' : ''}
+                        ${hasAudioReading(hive.audio_dominant_freq) ? '<span class="sensor-badge badge-audio">Audio</span>' : ''}
                     </div>
                 </div>
                 <button class="btn btn-primary" onclick="closeModal('hiveDetailsModal')" style="width: 100%;">Zamknij</button>
