@@ -351,6 +351,9 @@ function renderDashboard() {
         const statusClass = hive.is_online ? 'status-online' : 'status-offline';
         const statusText = hive.is_online ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
+        const motion = hive.motion_detected;
+        const motionText = (motion === true || motion === 1) ? 'TAK'
+            : (motion === false || motion === 0) ? 'NIE' : '--';
         
         return `
             <div class="card">
@@ -386,7 +389,7 @@ function renderDashboard() {
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <span class="sensor-badge badge-co2">CO₂: ${hive.co2_eq || '--'} ppm</span>
                         <span class="sensor-badge badge-audio">VOC: ${Number.isFinite(hive.voc_idx) ? hive.voc_idx : '--'}</span>
-                        <span class="sensor-badge badge-radar">Ruch: ${hive.motion_detected ? 'TAK' : 'NIE'}</span>
+                        <span class="sensor-badge badge-radar">Ruch: ${motionText}</span>
                     </div>
                 </div>
                 

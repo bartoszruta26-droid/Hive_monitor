@@ -28,6 +28,13 @@ function card(hive) {
 }
 
 const tests = [
+    ['motion status distinguishes confirmed yes, confirmed no and unavailable', () => {
+        for (const [value, label] of [[1, 'TAK'], [true, 'TAK'], [0, 'NIE'], [false, 'NIE'],
+                [null, '--'], [undefined, '--'], ['0', '--'], [2, '--']]) {
+            assert.ok(card({ motion_detected: value }).includes('Ruch: ' + label + '<'),
+                'unexpected motion label for ' + String(value));
+        }
+    }],
     ['VOC distinguishes zero from unavailable', () => {
         assert.match(card({ voc_idx: 0 }), /VOC: 0</);
         assert.match(card({ voc_idx: null }), /VOC: --</);
