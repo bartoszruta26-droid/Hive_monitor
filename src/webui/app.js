@@ -786,7 +786,7 @@ function viewHiveDetails(hiveId) {
                         <div class="metric-unit">kg</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.battery_level || '--'}</div>
+                        <div class="metric-value">${hive.battery_level ?? '--'}</div>
                         <div class="metric-label">Bateria</div>
                         <div class="metric-unit">%</div>
                     </div>
