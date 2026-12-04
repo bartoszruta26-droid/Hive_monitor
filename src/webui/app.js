@@ -431,13 +431,14 @@ function updateSummaryMetrics() {
     totalHivesEl.textContent = hives.length;
     onlineHivesEl.textContent = hives.filter(h => h.is_online).length;
     
-    const avgTemp = hives.reduce((sum, h) => sum + (h.temperature || 0), 0) / (hives.length || 1);
-    const avgHum = hives.reduce((sum, h) => sum + (h.humidity || 0), 0) / (hives.length || 1);
-    const totalWeight = hives.reduce((sum, h) => sum + (h.weight || 0), 0);
-    
-    avgTempEl.textContent = avgTemp ? avgTemp.toFixed(1) : '--';
-    avgHumidityEl.textContent = avgHum ? avgHum.toFixed(1) : '--';
-    totalWeightEl.textContent = totalWeight ? totalWeight.toFixed(2) : '--';
+    const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
+    const sum = values => values.reduce((total, value) => total + value, 0);
+    const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
+    const weights = readings('weight');
+
+    avgTempEl.textContent = average(readings('temperature'));
+    avgHumidityEl.textContent = average(readings('humidity'));
+    totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
     const alerts = hives.filter(h => (h.temperature || 0) > CONFIG.settings.alertThreshold).length;
