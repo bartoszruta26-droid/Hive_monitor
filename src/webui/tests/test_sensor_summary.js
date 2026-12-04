@@ -6,6 +6,11 @@ const vm = require('node:vm');
 const ids = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
     'totalWeight', 'alertsCount', 'hiveCards'];
 const elements = Object.fromEntries(ids.map(id => [id, { style: {} }]));
+const detailsContent = { innerHTML: '' };
+elements.hiveDetailsModal = {
+    querySelector(selector) { return selector === '.modal-content' ? detailsContent : null; },
+    classList: { add() {} },
+};
 const sandbox = vm.createContext({
     console,
     document: {
@@ -28,6 +33,19 @@ function card(hive) {
 }
 
 const tests = [
+    ['battery details and dashboard distinguish zero percent from unavailable', () => {
+        for (const [value, expected] of [[0, '0'], [100, '100'], [null, '--'], [undefined, '--']]) {
+            const dash = card({ battery_level: value });
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            const metric = new RegExp(
+                '<div class="metric-value">' + expected +
+                '</div>\\s*<div class="metric-label">Bateria</div>'
+            );
+            assert.match(dash, metric);
+            assert.match(detailsContent.innerHTML, metric);
+        }
+    }],
+
     ['motion status distinguishes confirmed yes, confirmed no and unavailable', () => {
         for (const [value, label] of [[1, 'TAK'], [true, 'TAK'], [0, 'NIE'], [false, 'NIE'],
                 [null, '--'], [undefined, '--'], ['0', '--'], [2, '--']]) {
