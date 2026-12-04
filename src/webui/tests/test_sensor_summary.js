@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ids = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
-    'totalWeight', 'alertsCount'];
+    'totalWeight', 'alertsCount', 'hiveCards'];
 const elements = Object.fromEntries(ids.map(id => [id, { style: {} }]));
 const sandbox = vm.createContext({
     console,
@@ -21,7 +21,23 @@ function observe(hives) {
     return Object.fromEntries(ids.map(id => [id, elements[id].textContent]));
 }
 
+function card(hive) {
+    sandbox.hivesFixture = [{ id: 1, hive_id: 'TEST', ...hive }];
+    vm.runInContext('AppState.hives = hivesFixture; renderDashboard()', sandbox);
+    return elements.hiveCards.innerHTML;
+}
+
 const tests = [
+    ['VOC distinguishes zero from unavailable', () => {
+        assert.match(card({ voc_idx: 0 }), /VOC: 0</);
+        assert.match(card({ voc_idx: null }), /VOC: --</);
+    }],
+    ['audio card distinguishes unavailable probability from a reported zero', () => {
+        assert.match(card({ audio_dominant_freq: 25, swarm_probability: null }),
+                     /Rojenie: --/);
+        assert.match(card({ audio_dominant_freq: 25, swarm_probability: 0 }),
+                     /Rojenie: 0\.0%/);
+    }],
     ['missing values do not dilute averages', () => {
         const result = observe([
             { temperature: 24, humidity: null, weight: 20, is_online: true },

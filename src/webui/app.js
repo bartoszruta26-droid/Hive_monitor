@@ -385,7 +385,7 @@ function renderDashboard() {
                 <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <span class="sensor-badge badge-co2">CO₂: ${hive.co2_eq || '--'} ppm</span>
-                        <span class="sensor-badge badge-audio">VOC: ${hive.voc_idx || '--'}</span>
+                        <span class="sensor-badge badge-audio">VOC: ${Number.isFinite(hive.voc_idx) ? hive.voc_idx : '--'}</span>
                         <span class="sensor-badge badge-radar">Ruch: ${hive.motion_detected ? 'TAK' : 'NIE'}</span>
                     </div>
                 </div>
@@ -393,7 +393,7 @@ function renderDashboard() {
                 ${hive.audio_dominant_freq ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
                     <strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | 
-                    Rojenie: ${(hive.swarm_probability * 100).toFixed(1)}%
+                    Rojenie: ${Number.isFinite(hive.swarm_probability) ? `${(hive.swarm_probability * 100).toFixed(1)}%` : '--'}
                 </div>
                 ` : ''}
                 
