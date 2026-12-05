@@ -799,6 +799,16 @@ function viewHiveDetails(hiveId) {
     const modal = document.getElementById('hiveDetailsModal');
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
+        const sampleBadges = [
+            [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
+            [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
+            [Number.isFinite(hive.weight), 'weight', 'Waga'],
+            [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
+            [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
+            [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio']
+        ].filter(([present]) => present).map(([, cls, label]) =>
+            `<span class="sensor-badge badge-${cls}">${label}</span>`
+        ).join(' ');
         modalContent.innerHTML = `
                 <div class="modal-header">
                     <h2>🐝 Szczegóły ula ${escapeHtml(hiveId)}</h2>
@@ -837,15 +847,8 @@ function viewHiveDetails(hiveId) {
                     <p>${formatSampleTimestamp(hive.timestamp)}</p>
                 </div>
                 <div class="form-group">
-                    <label>Sensory:</label>
-                    <div>
-                        <span class="sensor-badge badge-temp">Temperatura</span>
-                        <span class="sensor-badge badge-hum">Wilgotność</span>
-                        <span class="sensor-badge badge-weight">Waga</span>
-                        <span class="sensor-badge badge-bat">Bateria</span>
-                        ${hive.co2_available === true ? '<span class="sensor-badge badge-co2">CO₂</span>' : ''}
-                        ${hasAudioReading(hive.audio_dominant_freq) ? '<span class="sensor-badge badge-audio">Audio</span>' : ''}
-                    </div>
+                    <label>Dostępne odczyty:</label>
+                    <div>${sampleBadges || 'Brak odczytów'}</div>
                 </div>
                 <button class="btn btn-primary" onclick="closeModal('hiveDetailsModal')" style="width: 100%;">Zamknij</button>
             `;

@@ -272,6 +272,23 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
     }
 }]);
 
+tests.push(['detail badges describe available samples rather than sensor inventory', () => {
+    card({ temperature: null, humidity: 101, weight: undefined, battery_level: -1,
+        co2_available: true, co2_eq: null });
+    vm.runInContext("viewHiveDetails('TEST')", sandbox);
+    assert.match(detailsContent.innerHTML, /Dostępne odczyty/);
+    assert.match(detailsContent.innerHTML, /Brak odczytów/);
+    assert.doesNotMatch(detailsContent.innerHTML, /sensor-badge/);
+
+    card({ temperature: 0, humidity: 0, weight: 0, battery_level: 0,
+        co2_available: true, co2_eq: 650, audio_dominant_freq: 25 });
+    vm.runInContext("viewHiveDetails('TEST')", sandbox);
+    for (const badge of ['temp', 'hum', 'weight', 'bat', 'co2', 'audio']) {
+        assert.match(detailsContent.innerHTML, new RegExp('sensor-badge badge-' + badge));
+    }
+    assert.doesNotMatch(detailsContent.innerHTML, /Brak odczytów/);
+}]);
+
 tests.push(['only confirmed online status counts and appears as online', () => {
     const fixtures = [true, false, undefined, null, "true", "false", 1, 0];
     assert.equal(observe(fixtures.map(is_online => ({ is_online }))).onlineHives, 1);
