@@ -436,6 +436,21 @@ tests.push(['sensor table lists confirmed CO₂ without requiring another sensor
     }
 }]);
 
+tests.push(['sensor table shows audio frequency without implying a swarm reading', () => {
+    card({ audio_dominant_freq: 0.25 });
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /AUDIO-TEST/);
+    assert.match(elements.sensorsTable.innerHTML, /0\.25 Hz/);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów|Rojenie/);
+
+    for (const value of [null, 0, -0.25, '0.25', Infinity, true]) {
+        card({ audio_dominant_freq: value, swarm_probability: 50 });
+        vm.runInContext('renderSensorsTable()', sandbox);
+        assert.doesNotMatch(elements.sensorsTable.innerHTML, /AUDIO-TEST/);
+        assert.match(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
