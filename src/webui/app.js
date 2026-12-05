@@ -554,6 +554,8 @@ function renderSensorsTable() {
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
         if (Number.isFinite(hive.weight)) sensors.push({ id: `WGT-${hive.hive_id}`, type: 'Waga', hive: hive.hive_id, value: `${hive.weight.toFixed(3)} kg`, status, lastRead });
         if (normalizePercentage(hive.battery_level) !== null) sensors.push({ id: `BAT-${hive.hive_id}`, type: 'Bateria', hive: hive.hive_id, value: `${hive.battery_level} %`, status, lastRead });
+        const co2 = co2Reading(hive.co2_available, hive.co2_eq);
+        if (co2 !== null) sensors.push({ id: `CO2-${hive.hive_id}`, type: 'CO₂', hive: hive.hive_id, value: co2, status, lastRead });
     });
 
     if (sensors.length === 0) {
