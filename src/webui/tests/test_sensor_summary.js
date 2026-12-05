@@ -323,6 +323,20 @@ tests.push(['a malformed collector row does not discard other valid hives', asyn
     assert.equal(vm.runInContext('AppState.isConnected', sandbox), true);
 }]);
 
+tests.push(['legacy hive identifiers resolve consistently in table and details', async () => {
+    sandbox.apiFixture = [
+        { temperature: 20 }, { id: false, temperature: 21 },
+        { id: 0, temperature: 0 }, { hive_id: 'REAL', id: 7, temperature: 22 }
+    ];
+    const records = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.deepEqual(Array.from(records, record => record.hive_id), ['UL-0', 'REAL']);
+    vm.runInContext("renderDashboard(); renderSensorsTable(); viewHiveDetails('UL-0')", sandbox);
+    assert.match(elements.hiveCards.innerHTML, /UL-0/);
+    assert.match(elements.sensorsTable.innerHTML, /TEMP-UL-0/);
+    assert.match(detailsContent.innerHTML, /Szczegóły ula UL-0/);
+    assert.doesNotMatch(elements.hiveCards.innerHTML, /UL-undefined/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
