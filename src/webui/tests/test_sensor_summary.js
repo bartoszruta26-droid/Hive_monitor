@@ -102,7 +102,10 @@ const tests = [
         }
         assert.match(card({ audio_dominant_freq: 25 }), /<strong>Audio:<\/strong> 25 Hz/);
         vm.runInContext("viewHiveDetails('TEST')", sandbox);
-        assert.match(detailsContent.innerHTML, /badge-audio/);
+        assert.match(detailsContent.innerHTML, /badge-audio\">Audio: 25 Hz</);
+        assert.match(card({ audio_dominant_freq: 0.25 }), /<strong>Audio:<\/strong> 0\.25 Hz/);
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.match(detailsContent.innerHTML, /badge-audio">Audio: 0\.25 Hz</);
     }],
     ['VOC distinguishes zero from unavailable', () => {
         for (const value of [0, 8, null, undefined, '8', NaN, Infinity]) {
