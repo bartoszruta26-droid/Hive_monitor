@@ -289,7 +289,15 @@ async function fetchHiveData() {
         const isHiveRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
         const arraySource = Array.isArray(source);
         const rows = arraySource ? source : Object.entries(source);
-        const validRows = rows.filter(row => isHiveRecord(arraySource ? row : row[1]));
+        const normalizeId = value => typeof value === 'string' && value.trim()
+            ? value.trim() : Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
+        const validRows = arraySource ? rows.flatMap(row => {
+            if (!isHiveRecord(row)) return [];
+            const canonical = normalizeId(row.hive_id);
+            const legacy = normalizeId(row.id);
+            if (canonical === null && legacy === null) return [];
+            return [{ ...row, hive_id: canonical ?? `UL-${legacy}` }];
+        }) : rows.filter(([id, row]) => id.trim() && isHiveRecord(row));
         if (rows.length && !validRows.length) {
             throw new Error('Nieprawidłowa odpowiedź kolektora: brak poprawnych rekordów uli');
         }
