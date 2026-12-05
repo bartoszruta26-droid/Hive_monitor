@@ -380,8 +380,9 @@ function swarmReading(value) {
     return fraction === null ? null : `${(fraction * 100).toFixed(1)}%`;
 }
 
-function hasAudioReading(value) {
-    return Number.isFinite(value) && value > 0;
+function audioReading(value) {
+    if (!Number.isFinite(value) || value <= 0) return null;
+    return `${value < 1 ? value : value.toFixed(0)} Hz`;
 }
 
 function motionReading(value) {
@@ -433,6 +434,7 @@ function renderDashboard() {
         const statusClass = hive.is_online === true ? 'status-online' : 'status-offline';
         const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
+        const audio = audioReading(hive.audio_dominant_freq);
         const motionText = motionReading(hive.motion_detected) ?? '--';
         const swarm = swarmReading(hive.swarm_probability);
         
@@ -477,9 +479,9 @@ function renderDashboard() {
                     </div>
                 </div>
                 
-                ${hasAudioReading(hive.audio_dominant_freq) || swarm !== null ? `
+                ${audio !== null || swarm !== null ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
-                    ${hasAudioReading(hive.audio_dominant_freq) ? `<strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | ` : ''}
+                    ${audio !== null ? `<strong>Audio:</strong> ${audio} | ` : ''}
                     Rojenie: ${swarm ?? '--'}
                 </div>
                 ` : ''}
@@ -849,13 +851,14 @@ function viewHiveDetails(hiveId) {
     if (modalContent) {
         const motion = motionReading(hive.motion_detected);
         const swarm = swarmReading(hive.swarm_probability);
+        const audio = audioReading(hive.audio_dominant_freq);
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
             [Number.isFinite(hive.weight), 'weight', 'Waga'],
             [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
             [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
-            [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio'],
+            [audio !== null, 'audio', `Audio: ${audio}`],
             [swarm !== null, 'audio', `Rojenie: ${swarm}`],
             [Number.isFinite(hive.voc_idx), 'audio', `VOC: ${hive.voc_idx}`],
             [motion !== null, 'radar', `Ruch: ${motion}`]
