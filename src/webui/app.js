@@ -379,6 +379,12 @@ function hasAudioReading(value) {
     return Number.isFinite(value) && value > 0;
 }
 
+function motionReading(value) {
+    if (value === true || value === 1) return 'TAK';
+    if (value === false || value === 0) return 'NIE';
+    return null;
+}
+
 function normalizeSampleTimestamp(value) {
     // Older API responses can serialize Unix seconds as decimal strings.
     const seconds = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())
@@ -422,9 +428,7 @@ function renderDashboard() {
         const statusClass = hive.is_online === true ? 'status-online' : 'status-offline';
         const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
-        const motion = hive.motion_detected;
-        const motionText = (motion === true || motion === 1) ? 'TAK'
-            : (motion === false || motion === 0) ? 'NIE' : '--';
+        const motionText = motionReading(hive.motion_detected) ?? '--';
         
         const co2Text = Number.isFinite(hive.co2_eq) && hive.co2_eq > 0
             ? `${hive.co2_eq} ppm` : 'brak odczytu';
@@ -837,13 +841,15 @@ function viewHiveDetails(hiveId) {
     const modal = document.getElementById('hiveDetailsModal');
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
+        const motion = motionReading(hive.motion_detected);
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
             [Number.isFinite(hive.weight), 'weight', 'Waga'],
             [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
             [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
-            [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio']
+            [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio'],
+            [motion !== null, 'radar', `Ruch: ${motion}`]
         ].filter(([present]) => present).map(([, cls, label]) =>
             `<span class="sensor-badge badge-${cls}">${label}</span>`
         ).join(' ');
