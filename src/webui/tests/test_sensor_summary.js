@@ -83,6 +83,14 @@ const tests = [
                 [null, '--'], [undefined, '--'], ['0', '--'], [2, '--']]) {
             assert.ok(card({ motion_detected: value }).includes('Ruch: ' + label + '<'),
                 'unexpected motion label for ' + String(value));
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            if (label === '--') {
+                assert.doesNotMatch(detailsContent.innerHTML, /badge-radar/);
+                assert.match(detailsContent.innerHTML, /Brak odczytów/);
+            } else {
+                assert.ok(detailsContent.innerHTML.includes('badge-radar">Ruch: ' + label + '<'));
+                assert.doesNotMatch(detailsContent.innerHTML, /Brak odczytów/);
+            }
         }
     }],
     ['audio availability agrees between a dashboard card and its details', () => {
