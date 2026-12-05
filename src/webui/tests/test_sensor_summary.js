@@ -467,6 +467,23 @@ tests.push(['sensor table lists a confirmed numeric VOC index, including zero', 
     }
 }]);
 
+tests.push(['sensor table distinguishes confirmed no motion from missing data', () => {
+    for (const [value, label] of [[false, 'NIE'], [0, 'NIE'], [true, 'TAK'], [1, 'TAK'],
+        [null, null], [undefined, null], ['0', null], [2, null]]) {
+        card({ motion_detected: value });
+        vm.runInContext('renderSensorsTable()', sandbox);
+        const row = elements.sensorsTable.innerHTML;
+        if (label === null) {
+            assert.doesNotMatch(row, /MOTION-TEST/);
+            assert.match(row, /Brak rzeczywistych odczytów/);
+        } else {
+            assert.match(row, /MOTION-TEST/);
+            assert.ok(row.includes('<td>' + label + '</td>'));
+            assert.doesNotMatch(row, /Brak rzeczywistych odczytów/);
+        }
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

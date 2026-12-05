@@ -559,6 +559,8 @@ function renderSensorsTable() {
         if (Number.isFinite(hive.voc_idx)) sensors.push({ id: `VOC-${hive.hive_id}`, type: 'Indeks VOC', hive: hive.hive_id, value: String(hive.voc_idx), status, lastRead });
         const audio = audioReading(hive.audio_dominant_freq);
         if (audio !== null) sensors.push({ id: `AUDIO-${hive.hive_id}`, type: 'Częstotliwość dźwięku', hive: hive.hive_id, value: audio, status, lastRead });
+        const motion = motionReading(hive.motion_detected);
+        if (motion !== null) sensors.push({ id: `MOTION-${hive.hive_id}`, type: 'Czujnik ruchu', hive: hive.hive_id, value: motion, status, lastRead });
     });
 
     if (sensors.length === 0) {
