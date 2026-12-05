@@ -105,8 +105,18 @@ const tests = [
         assert.match(detailsContent.innerHTML, /badge-audio/);
     }],
     ['VOC distinguishes zero from unavailable', () => {
-        assert.match(card({ voc_idx: 0 }), /VOC: 0</);
-        assert.match(card({ voc_idx: null }), /VOC: --</);
+        for (const value of [0, 8, null, undefined, '8', NaN, Infinity]) {
+            const dash = card({ voc_idx: value });
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            if (Number.isFinite(value)) {
+                assert.match(dash, new RegExp('VOC: ' + value + '<'));
+                assert.match(detailsContent.innerHTML, new RegExp('VOC: ' + value + '<'));
+                assert.doesNotMatch(detailsContent.innerHTML, /Brak odczytów/);
+            } else {
+                assert.match(dash, /VOC: --</);
+                assert.doesNotMatch(detailsContent.innerHTML, /VOC:/);
+            }
+        }
     }],
     ['audio card distinguishes unavailable probability from a reported zero', () => {
         assert.match(card({ audio_dominant_freq: 25, swarm_probability: null }),
