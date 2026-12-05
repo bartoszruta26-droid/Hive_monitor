@@ -14,6 +14,7 @@ elements.hiveDetailsModal = {
 const sandbox = vm.createContext({
     console,
     AbortSignal,
+    alert: message => { sandbox.lastAlert = message; },
     fetch: async () => ({ ok: true, json: async () => sandbox.apiFixture }),
     document: {
         addEventListener() {},
@@ -250,6 +251,24 @@ tests.push(['collector accepts battery endpoints and numeric decimals but not ou
         sandbox.apiFixture = { hives: { TEST: { bat: input } } };
         const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
         assert.equal(hive.battery_level, expected, String(input));
+    }
+}]);
+
+tests.push(['details fallback distinguishes missing samples from actual zero readings', () => {
+    const savedModal = elements.hiveDetailsModal;
+    try {
+        for (const modal of [null, { querySelector: () => null, classList: { add() {} } }]) {
+            elements.hiveDetailsModal = modal;
+            card({ temperature: null, humidity: 101, weight: NaN });
+            sandbox.lastAlert = null;
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--");
+            card({ temperature: 0, humidity: 0, weight: 0 });
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg");
+        }
+    } finally {
+        elements.hiveDetailsModal = savedModal;
     }
 }]);
 
