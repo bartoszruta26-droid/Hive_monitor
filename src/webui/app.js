@@ -291,18 +291,29 @@ async function fetchHiveData() {
         const rows = arraySource ? source : Object.entries(source);
         const normalizeId = value => typeof value === 'string' && value.trim()
             ? value.trim() : Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
-        const validRows = arraySource ? rows.flatMap(row => {
+        const candidateRows = arraySource ? rows.flatMap(row => {
             if (!isHiveRecord(row)) return [];
             const canonical = normalizeId(row.hive_id);
             const legacy = normalizeId(row.id);
             if (canonical === null && legacy === null) return [];
             return [{ ...row, hive_id: canonical ?? `UL-${legacy}` }];
         }) : rows.filter(([id, row]) => id.trim() && isHiveRecord(row));
+        // Details are keyed by hive_id. When normalized identifiers collide there is
+        // no reliable way to attribute either legacy record to that hive.
+        const idCounts = new Map();
+        if (arraySource) {
+            for (const { hive_id } of candidateRows) {
+                idCounts.set(hive_id, (idCounts.get(hive_id) ?? 0) + 1);
+            }
+        }
+        const validRows = arraySource
+            ? candidateRows.filter(row => idCounts.get(row.hive_id) === 1)
+            : candidateRows;
         if (rows.length && !validRows.length) {
             throw new Error('Nieprawidłowa odpowiedź kolektora: brak poprawnych rekordów uli');
         }
         if (validRows.length !== rows.length) {
-            logMessage("warn", `Pominięto niepoprawne rekordy uli: ${rows.length - validRows.length}`);
+            logMessage("warn", `Pominięto niepoprawne lub niejednoznaczne rekordy uli: ${rows.length - validRows.length}`);
         }
 
         if (arraySource) {
