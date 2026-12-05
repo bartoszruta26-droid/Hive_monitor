@@ -307,7 +307,7 @@ async function fetchHiveData() {
                     motion_detected: hive.motion ?? null,
                     is_online: online,
                     audio_dominant_freq: toFiniteNumber(hive.audio?.freq),
-                    swarm_probability: toFiniteNumber(hive.audio?.swarm_prob),
+                    swarm_probability: normalizeSwarmProbability(toFiniteNumber(hive.audio?.swarm_prob)),
                     timestamp: lastSeen
                 };
             });
@@ -328,6 +328,11 @@ async function fetchHiveData() {
 // ============================================================================
 // RENDEROWANIE DASHBOARDU
 // ============================================================================
+function normalizeSwarmProbability(value) {
+    // Collector contract uses a fraction; invalid samples are unavailable, not clipped.
+    return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+}
+
 function hasAudioReading(value) {
     return Number.isFinite(value) && value > 0;
 }
@@ -423,7 +428,7 @@ function renderDashboard() {
                 ${hasAudioReading(hive.audio_dominant_freq) ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
                     <strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | 
-                    Rojenie: ${Number.isFinite(hive.swarm_probability) ? `${(hive.swarm_probability * 100).toFixed(1)}%` : '--'}
+                    Rojenie: ${normalizeSwarmProbability(hive.swarm_probability) !== null ? `${(hive.swarm_probability * 100).toFixed(1)}%` : '--'}
                 </div>
                 ` : ''}
                 
