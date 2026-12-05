@@ -390,7 +390,7 @@ function renderDashboard() {
                         <div class="metric-unit">kg</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.battery_level ?? '--'}</div>
+                        <div class="metric-value">${Number.isFinite(hive.battery_level) ? hive.battery_level : '--'}</div>
                         <div class="metric-label">Bateria</div>
                         <div class="metric-unit">%</div>
                     </div>
@@ -797,7 +797,7 @@ function viewHiveDetails(hiveId) {
                         <div class="metric-unit">kg</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${hive.battery_level ?? '--'}</div>
+                        <div class="metric-value">${Number.isFinite(hive.battery_level) ? hive.battery_level : '--'}</div>
                         <div class="metric-label">Bateria</div>
                         <div class="metric-unit">%</div>
                     </div>
