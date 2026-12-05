@@ -337,6 +337,26 @@ tests.push(['legacy hive identifiers resolve consistently in table and details',
     assert.doesNotMatch(elements.hiveCards.innerHTML, /UL-undefined/);
 }]);
 
+tests.push(['ambiguous normalized hive identifiers cannot display another row', async () => {
+    sandbox.apiFixture = [
+        { hive_id: 'UL-2', temperature: 27 },
+        { id: 2, temperature: 30 },
+        { hive_id: ' UNIQUE ', temperature: 0 },
+        { hive_id: ' H3 ', temperature: 15 },
+        { hive_id: 'H3', temperature: 16 },
+    ];
+    const records = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.deepEqual(Array.from(records, record => record.hive_id), ['UNIQUE']);
+    vm.runInContext('renderDashboard(); renderSensorsTable()', sandbox);
+    assert.doesNotMatch(elements.hiveCards.innerHTML, /UL-2|H3/);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /UL-2|H3/);
+    assert.match(elements.sensorsTable.innerHTML, /TEMP-UNIQUE/);
+
+    sandbox.apiFixture = [{ id: 2 }, { hive_id: 'UL-2' }];
+    assert.equal((await vm.runInContext('fetchHiveData()', sandbox)).length, 0);
+    assert.equal(vm.runInContext('AppState.isConnected', sandbox), false);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
