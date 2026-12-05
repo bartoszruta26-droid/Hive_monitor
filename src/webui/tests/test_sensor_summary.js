@@ -122,6 +122,17 @@ const tests = [
         const summary = observe([{ humidity: 0 }, { humidity: 100 }, { humidity: 101 }, { humidity: -10 }]);
         assert.equal(summary.avgHumidity, '50.0');
     }],
+    ['temperature alerts count only finite readings above the configured threshold', () => {
+        const original = vm.runInContext('CONFIG.settings.alertThreshold', sandbox);
+        try {
+            vm.runInContext('CONFIG.settings.alertThreshold = -5', sandbox);
+            const summary = observe([null, undefined, NaN, Infinity, '50', true, -6, -5, 0, 7]
+                .map(temperature => ({ temperature })));
+            assert.equal(summary.alertsCount, 2);
+        } finally {
+            vm.runInContext('CONFIG.settings.alertThreshold = ' + original, sandbox);
+        }
+    }],
     ['missing values do not dilute averages', () => {
         const result = observe([
             { temperature: 24, humidity: null, weight: 20, is_online: true },
