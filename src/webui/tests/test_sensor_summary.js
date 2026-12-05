@@ -112,6 +112,16 @@ const tests = [
                 .includes('Rojenie: ' + expected), 'unexpected label for ' + String(value));
         }
     }],
+    ['out-of-range humidity is unavailable across the interface', () => {
+        for (const value of [-1, 101]) {
+            assert.match(card({ humidity: value }), /<div class="metric-value">--<\/div>\s*<div class="metric-label">Wilgotność/);
+            vm.runInContext("viewHiveDetails('TEST'); renderSensorsTable()", sandbox);
+            assert.match(detailsContent.innerHTML, /<div class="metric-value">--<\/div>\s*<div class="metric-label">Wilgotność/);
+            assert.doesNotMatch(elements.sensorsTable.innerHTML, /HUM-TEST/);
+        }
+        const summary = observe([{ humidity: 0 }, { humidity: 100 }, { humidity: 101 }, { humidity: -10 }]);
+        assert.equal(summary.avgHumidity, '50.0');
+    }],
     ['missing values do not dilute averages', () => {
         const result = observe([
             { temperature: 24, humidity: null, weight: 20, is_online: true },
@@ -135,6 +145,13 @@ const tests = [
         assert.equal(result.totalWeight, '--');
     }],
 ];
+tests.push(['collector retains relative humidity endpoints and rejects out-of-range values', async () => {
+    for (const [input, expected] of [[0, 0], ['42.5', 42.5], [100, 100], [-1, null], ['101', null]]) {
+        sandbox.apiFixture = { hives: { TEST: { hum: input } } };
+        const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(hive.humidity, expected, String(input));
+    }
+}]);
 tests.push(['collector stores only numeric fractions for swarming probability', async () => {
     for (const [input, expected] of [[0, 0], ['.125', 0.125], [1, 1],
             ['-0.01', null], [1.01, null], [100, null], [true, null]]) {
