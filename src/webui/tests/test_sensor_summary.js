@@ -272,6 +272,19 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
     }
 }]);
 
+tests.push(['only confirmed online status counts and appears as online', () => {
+    const fixtures = [true, false, undefined, null, "true", "false", 1, 0];
+    assert.equal(observe(fixtures.map(is_online => ({ is_online }))).onlineHives, 1);
+    for (const is_online of fixtures) {
+        const expected = is_online === true ? 'status-online' : 'status-offline';
+        const badge = new RegExp('card-status ' + expected);
+        assert.match(card({ is_online, temperature: 0 }), badge);
+        vm.runInContext("viewHiveDetails('TEST'); renderSensorsTable()", sandbox);
+        assert.match(detailsContent.innerHTML, badge);
+        assert.match(elements.sensorsTable.innerHTML, badge);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

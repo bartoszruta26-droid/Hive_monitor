@@ -381,8 +381,8 @@ function renderDashboard() {
     }
     
     hiveCardsContainer.innerHTML = AppState.hives.map(hive => {
-        const statusClass = hive.is_online ? 'status-online' : 'status-offline';
-        const statusText = hive.is_online ? 'ONLINE' : 'OFFLINE';
+        const statusClass = hive.is_online === true ? 'status-online' : 'status-offline';
+        const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const motion = hive.motion_detected;
         const motionText = (motion === true || motion === 1) ? 'TAK'
@@ -468,7 +468,7 @@ function updateSummaryMetrics() {
     }
     
     totalHivesEl.textContent = hives.length;
-    onlineHivesEl.textContent = hives.filter(h => h.is_online).length;
+    onlineHivesEl.textContent = hives.filter(h => h.is_online === true).length;
     
     const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
     const sum = values => values.reduce((total, value) => total + value, 0);
@@ -495,7 +495,7 @@ function renderSensorsTable() {
     const sensors = [];
     AppState.hives.forEach(hive => {
         const lastRead = formatSampleTimestamp(hive.timestamp);
-        const status = hive.is_online ? 'active' : 'inactive';
+        const status = hive.is_online === true ? 'active' : 'inactive';
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
         if (Number.isFinite(hive.weight)) sensors.push({ id: `WGT-${hive.hive_id}`, type: 'Waga', hive: hive.hive_id, value: `${hive.weight.toFixed(3)} kg`, status, lastRead });
@@ -828,8 +828,8 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <div class="form-group">
                     <label>Status:</label>
-                    <span class="card-status ${hive.is_online ? 'status-online' : 'status-offline'}">
-                        ${hive.is_online ? 'ONLINE' : 'OFFLINE'}
+                    <span class="card-status ${hive.is_online === true ? 'status-online' : 'status-offline'}">
+                        ${hive.is_online === true ? 'ONLINE' : 'OFFLINE'}
                     </span>
                 </div>
                 <div class="form-group">
