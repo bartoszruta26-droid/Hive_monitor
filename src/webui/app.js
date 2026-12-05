@@ -375,6 +375,11 @@ function normalizeSwarmProbability(value) {
     return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 }
 
+function swarmReading(value) {
+    const fraction = normalizeSwarmProbability(value);
+    return fraction === null ? null : `${(fraction * 100).toFixed(1)}%`;
+}
+
 function hasAudioReading(value) {
     return Number.isFinite(value) && value > 0;
 }
@@ -429,6 +434,7 @@ function renderDashboard() {
         const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const motionText = motionReading(hive.motion_detected) ?? '--';
+        const swarm = swarmReading(hive.swarm_probability);
         
         const co2Text = Number.isFinite(hive.co2_eq) && hive.co2_eq > 0
             ? `${hive.co2_eq} ppm` : 'brak odczytu';
@@ -471,10 +477,10 @@ function renderDashboard() {
                     </div>
                 </div>
                 
-                ${hasAudioReading(hive.audio_dominant_freq) ? `
+                ${hasAudioReading(hive.audio_dominant_freq) || swarm !== null ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
-                    <strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | 
-                    Rojenie: ${normalizeSwarmProbability(hive.swarm_probability) !== null ? `${(hive.swarm_probability * 100).toFixed(1)}%` : '--'}
+                    ${hasAudioReading(hive.audio_dominant_freq) ? `<strong>Audio:</strong> ${hive.audio_dominant_freq.toFixed(0)} Hz | ` : ''}
+                    Rojenie: ${swarm ?? '--'}
                 </div>
                 ` : ''}
                 
@@ -842,6 +848,7 @@ function viewHiveDetails(hiveId) {
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
         const motion = motionReading(hive.motion_detected);
+        const swarm = swarmReading(hive.swarm_probability);
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
@@ -849,6 +856,7 @@ function viewHiveDetails(hiveId) {
             [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
             [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
             [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio'],
+            [swarm !== null, 'audio', `Rojenie: ${swarm}`],
             [Number.isFinite(hive.voc_idx), 'audio', `VOC: ${hive.voc_idx}`],
             [motion !== null, 'radar', `Ruch: ${motion}`]
         ].filter(([present]) => present).map(([, cls, label]) =>

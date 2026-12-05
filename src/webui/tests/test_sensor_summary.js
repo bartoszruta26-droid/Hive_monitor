@@ -124,6 +124,17 @@ const tests = [
         assert.match(card({ audio_dominant_freq: 25, swarm_probability: 0 }),
                      /Rojenie: 0\.0%/);
     }],
+    ['valid swarm estimate is available even when frequency is missing', () => {
+        for (const [value, expected] of [[0, '0.0%'], [0.125, '12.5%'], [1, '100.0%']]) {
+            assert.ok(card({ swarm_probability: value }).includes('Rojenie: ' + expected));
+            assert.doesNotMatch(elements.hiveCards.innerHTML, /<strong>Audio:<\/strong>/);
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.ok(detailsContent.innerHTML.includes('Rojenie: ' + expected));
+        }
+        assert.doesNotMatch(card({ swarm_probability: null }), /Rojenie:/);
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.doesNotMatch(detailsContent.innerHTML, /Rojenie:/);
+    }],
     ['swarming uses a fraction between zero and one without clamping', () => {
         for (const [value, expected] of [[0, '0.0%'], [0.125, '12.5%'], [1, '100.0%'],
                 [-0.01, '--'], [1.01, '--'], [100, '--'], [Infinity, '--'], ['0.25', '--']]) {
