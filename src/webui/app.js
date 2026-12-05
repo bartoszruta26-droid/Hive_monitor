@@ -297,9 +297,9 @@ async function fetchHiveData() {
                 return {
                     hive_id: id,
                     temperature: toFiniteNumber(hive.temp),
-                    humidity: normalizeRelativeHumidity(toFiniteNumber(hive.hum)),
+                    humidity: normalizePercentage(toFiniteNumber(hive.hum)),
                     weight: toFiniteNumber(hive.weight),
-                    battery_level: toFiniteNumber(hive.bat),
+                    battery_level: normalizePercentage(toFiniteNumber(hive.bat)),
                     // SGP41 nie mierzy CO2/eCO2; nie prezentuj tej wartości jako pomiaru.
                     co2_eq: null,
                     co2_available: false,
@@ -328,7 +328,7 @@ async function fetchHiveData() {
 // ============================================================================
 // RENDEROWANIE DASHBOARDU
 // ============================================================================
-function normalizeRelativeHumidity(value) {
+function normalizePercentage(value) {
     return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 }
 
@@ -405,7 +405,7 @@ function renderDashboard() {
                         <div class="metric-unit">°C</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${formatSensorReading(normalizeRelativeHumidity(hive.humidity), 1)}</div>
+                        <div class="metric-value">${formatSensorReading(normalizePercentage(hive.humidity), 1)}</div>
                         <div class="metric-label">Wilgotność</div>
                         <div class="metric-unit">%RH</div>
                     </div>
@@ -415,7 +415,7 @@ function renderDashboard() {
                         <div class="metric-unit">kg</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${Number.isFinite(hive.battery_level) ? hive.battery_level : '--'}</div>
+                        <div class="metric-value">${normalizePercentage(hive.battery_level) ?? '--'}</div>
                         <div class="metric-label">Bateria</div>
                         <div class="metric-unit">%</div>
                     </div>
@@ -476,7 +476,7 @@ function updateSummaryMetrics() {
     const weights = readings('weight');
 
     avgTempEl.textContent = average(readings('temperature'));
-    avgHumidityEl.textContent = average(readings('humidity').filter(value => normalizeRelativeHumidity(value) !== null));
+    avgHumidityEl.textContent = average(readings('humidity').filter(value => normalizePercentage(value) !== null));
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
@@ -497,9 +497,9 @@ function renderSensorsTable() {
         const lastRead = formatSampleTimestamp(hive.timestamp);
         const status = hive.is_online ? 'active' : 'inactive';
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
-        if (normalizeRelativeHumidity(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
+        if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
         if (Number.isFinite(hive.weight)) sensors.push({ id: `WGT-${hive.hive_id}`, type: 'Waga', hive: hive.hive_id, value: `${hive.weight.toFixed(3)} kg`, status, lastRead });
-        if (Number.isFinite(hive.battery_level)) sensors.push({ id: `BAT-${hive.hive_id}`, type: 'Bateria', hive: hive.hive_id, value: `${hive.battery_level} %`, status, lastRead });
+        if (normalizePercentage(hive.battery_level) !== null) sensors.push({ id: `BAT-${hive.hive_id}`, type: 'Bateria', hive: hive.hive_id, value: `${hive.battery_level} %`, status, lastRead });
     });
 
     if (sensors.length === 0) {
@@ -812,7 +812,7 @@ function viewHiveDetails(hiveId) {
                         <div class="metric-unit">°C</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${formatSensorReading(normalizeRelativeHumidity(hive.humidity), 1)}</div>
+                        <div class="metric-value">${formatSensorReading(normalizePercentage(hive.humidity), 1)}</div>
                         <div class="metric-label">Wilgotność</div>
                         <div class="metric-unit">%RH</div>
                     </div>
@@ -822,7 +822,7 @@ function viewHiveDetails(hiveId) {
                         <div class="metric-unit">kg</div>
                     </div>
                     <div class="metric-item">
-                        <div class="metric-value">${Number.isFinite(hive.battery_level) ? hive.battery_level : '--'}</div>
+                        <div class="metric-value">${normalizePercentage(hive.battery_level) ?? '--'}</div>
                         <div class="metric-label">Bateria</div>
                         <div class="metric-unit">%</div>
                     </div>
@@ -854,7 +854,7 @@ function viewHiveDetails(hiveId) {
         modal.classList.add('active');
     } else {
         // Fallback - alert jeśli modal nie istnieje
-        alert(`Szczegóły ula ${hiveId}: Temp=${hive.temperature}°C, Wilgotność=${normalizeRelativeHumidity(hive.humidity) === null ? '--' : `${hive.humidity}%RH`}, Waga=${hive.weight}kg`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${hive.temperature}°C, Wilgotność=${normalizePercentage(hive.humidity) === null ? '--' : `${hive.humidity}%RH`}, Waga=${hive.weight}kg`);
     }
 }
 
