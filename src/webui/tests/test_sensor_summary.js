@@ -160,6 +160,30 @@ tests.push(['sensor table and dialog render a valid sample time or an explicit a
     assert.ok(detailsContent.innerHTML.includes(rendered));
 }]);
 
+tests.push(['collector placeholders are unavailable, never false zero or one readings', async () => {
+    for (const bad of [false, true, [], [12], {}, ' ', '', '0x10', 'unknown', '1e500']) {
+        sandbox.apiFixture = { hives: { TEST: {
+            temp: bad, hum: bad, weight: bad, bat: bad, voc: bad,
+            audio: { freq: bad, swarm_prob: bad }
+        } } };
+        const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+        for (const field of ['temperature', 'humidity', 'weight', 'battery_level',
+            'voc_idx', 'audio_dominant_freq', 'swarm_probability']) {
+            assert.equal(hive[field], null, field + ' for ' + JSON.stringify(bad));
+        }
+    }
+}]);
+
+tests.push(['collector retains genuine zero and decimal readings', async () => {
+    sandbox.apiFixture = { hives: { TEST: {
+        temp: ' -2.5 ', hum: 0, weight: '1.25e1', bat: '0',
+        voc: 8, audio: { freq: '.5', swarm_prob: 0 }
+    } } };
+    const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.deepEqual([hive.temperature, hive.humidity, hive.weight, hive.battery_level,
+        hive.voc_idx, hive.audio_dominant_freq, hive.swarm_probability], [-2.5, 0, 12.5, 0, 8, 0.5, 0]);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
