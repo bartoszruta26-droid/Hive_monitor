@@ -797,10 +797,9 @@ function viewHiveDetails(hiveId) {
     }
     
     const modal = document.getElementById('hiveDetailsModal');
-    if (modal) {
-        const modalContent = modal.querySelector('.modal-content');
-        if (modalContent) {
-            modalContent.innerHTML = `
+    const modalContent = modal?.querySelector('.modal-content');
+    if (modalContent) {
+        modalContent.innerHTML = `
                 <div class="modal-header">
                     <h2>🐝 Szczegóły ula ${escapeHtml(hiveId)}</h2>
                     <button class="modal-close" onclick="closeModal('hiveDetailsModal')">&times;</button>
@@ -850,11 +849,14 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <button class="btn btn-primary" onclick="closeModal('hiveDetailsModal')" style="width: 100%;">Zamknij</button>
             `;
-        }
         modal.classList.add('active');
     } else {
-        // Fallback - alert jeśli modal nie istnieje
-        alert(`Szczegóły ula ${hiveId}: Temp=${hive.temperature}°C, Wilgotność=${normalizePercentage(hive.humidity) === null ? '--' : `${hive.humidity}%RH`}, Waga=${hive.weight}kg`);
+        const reading = (value, decimals, unit) => Number.isFinite(value)
+            ? `${formatSensorReading(value, decimals)} ${unit}` : '--';
+        const temperature = reading(hive.temperature, 1, '°C');
+        const humidity = reading(normalizePercentage(hive.humidity), 1, '%RH');
+        const weight = reading(hive.weight, 3, 'kg');
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}`);
     }
 }
 
