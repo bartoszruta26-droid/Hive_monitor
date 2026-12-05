@@ -849,6 +849,7 @@ function viewHiveDetails(hiveId) {
             [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
             [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
             [hasAudioReading(hive.audio_dominant_freq), 'audio', 'Audio'],
+            [Number.isFinite(hive.voc_idx), 'audio', `VOC: ${hive.voc_idx}`],
             [motion !== null, 'radar', `Ruch: ${motion}`]
         ].filter(([present]) => present).map(([, cls, label]) =>
             `<span class="sensor-badge badge-${cls}">${label}</span>`
