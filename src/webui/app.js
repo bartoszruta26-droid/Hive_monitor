@@ -480,7 +480,7 @@ function updateSummaryMetrics() {
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
-    const alerts = hives.filter(h => (h.temperature || 0) > CONFIG.settings.alertThreshold).length;
+    const alerts = readings('temperature').filter(value => value > CONFIG.settings.alertThreshold).length;
     alertsCountEl.textContent = alerts;
     alertsCountEl.style.color = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
 }
