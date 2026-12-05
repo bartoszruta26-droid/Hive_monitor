@@ -216,6 +216,32 @@ tests.push(['collector retains genuine zero and decimal readings', async () => {
         hive.voc_idx, hive.audio_dominant_freq, hive.swarm_probability], [-2.5, 0, 12.5, 0, 8, 0.5, 0]);
 }]);
 
+
+tests.push(['battery percentages outside the collector contract are unavailable everywhere', () => {
+    for (const [value, expected] of [[-1, '--'], [100.01, '--'], [0, '0'], [100, '100']]) {
+        const metric = new RegExp(
+            '<div class="metric-value">' + expected +
+            '</div>\\s*<div class="metric-label">Bateria</div>'
+        );
+        assert.match(card({ battery_level: value }), metric);
+        vm.runInContext("viewHiveDetails('TEST'); renderSensorsTable()", sandbox);
+        assert.match(detailsContent.innerHTML, metric);
+        if (expected === '--') {
+            assert.doesNotMatch(elements.sensorsTable.innerHTML, /BAT-TEST/);
+        } else {
+            assert.match(elements.sensorsTable.innerHTML, /BAT-TEST/);
+        }
+    }
+}]);
+tests.push(['collector accepts battery endpoints and numeric decimals but not out-of-range values', async () => {
+    for (const [input, expected] of [[-1, null], ['100.01', null], [0, 0],
+            ['48.5', 48.5], [100, 100]]) {
+        sandbox.apiFixture = { hives: { TEST: { bat: input } } };
+        const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(hive.battery_level, expected, String(input));
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
