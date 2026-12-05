@@ -287,11 +287,10 @@ async function fetchHiveData() {
             AppState.hives = source;
         } else {
             AppState.hives = Object.entries(source).map(([id, hive]) => {
-                const hasPerHiveTimestamp = hive.last_seen !== null && hive.last_seen !== undefined;
-                const lastSeen = Number(hasPerHiveTimestamp ? hive.last_seen : (payload.timestamp || 0));
-                const ageSeconds = Date.now() / 1000 - lastSeen;
-                const online = hive.online === true && hasPerHiveTimestamp &&
-                    lastSeen > 0 && ageSeconds >= 0 && ageSeconds <= 60;
+                const lastSeen = normalizeSampleTimestamp(hive.last_seen);
+                const ageSeconds = lastSeen === null ? null : Date.now() / 1000 - lastSeen;
+                const online = hive.online === true && ageSeconds !== null &&
+                    ageSeconds >= 0 && ageSeconds <= 60;
                 return {
                     hive_id: id,
                     temperature: toFiniteNumber(hive.temp),
@@ -328,6 +327,20 @@ async function fetchHiveData() {
 // ============================================================================
 function hasAudioReading(value) {
     return Number.isFinite(value) && value > 0;
+}
+
+function normalizeSampleTimestamp(value) {
+    // Older API responses can serialize Unix seconds as decimal strings.
+    const seconds = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())
+        ? Number(value) : value;
+    return Number.isFinite(seconds) && seconds > 0 && seconds <= 8640000000000
+        ? seconds : null;
+}
+
+function formatSampleTimestamp(value) {
+    const seconds = normalizeSampleTimestamp(value);
+    return seconds === null ? 'Brak znacznika czasu'
+        : new Date(seconds * 1000).toLocaleString('pl-PL');
 }
 
 function formatSensorReading(value, decimals) {
@@ -469,7 +482,7 @@ function renderSensorsTable() {
 
     const sensors = [];
     AppState.hives.forEach(hive => {
-        const lastRead = hive.timestamp ? new Date(hive.timestamp * 1000).toLocaleString('pl-PL') : 'Brak znacznika czasu';
+        const lastRead = formatSampleTimestamp(hive.timestamp);
         const status = hive.is_online ? 'active' : 'inactive';
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (Number.isFinite(hive.humidity)) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
@@ -810,7 +823,7 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <div class="form-group">
                     <label>Ostatni odczyt:</label>
-                    <p>${hive.timestamp ? new Date(hive.timestamp * 1000).toLocaleString('pl-PL') : 'Brak danych'}</p>
+                    <p>${formatSampleTimestamp(hive.timestamp)}</p>
                 </div>
                 <div class="form-group">
                     <label>Sensory:</label>
