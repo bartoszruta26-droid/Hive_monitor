@@ -357,6 +357,22 @@ tests.push(['ambiguous normalized hive identifiers cannot display another row', 
     assert.equal(vm.runInContext('AppState.isConnected', sandbox), false);
 }]);
 
+tests.push(['legacy online status requires a fresh confirmed sample timestamp', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = [
+        { hive_id: 'FRESH', is_online: true, timestamp: String(now - 5), temperature: 0 },
+        { hive_id: 'STALE', is_online: true, timestamp: now - 120, temperature: 21 },
+        { hive_id: 'FUTURE', is_online: true, timestamp: now + 120 },
+        { hive_id: 'NO-TIME', is_online: true },
+        { hive_id: 'OFFLINE', is_online: false, timestamp: now - 5 },
+    ];
+    const records = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.deepEqual(Array.from(records, record => record.is_online), [true, false, false, false, false]);
+    assert.deepEqual(Array.from(records, record => record.timestamp), [now - 5, now - 120, now + 120, null, now - 5]);
+    assert.equal(records[0].temperature, 0);
+    assert.equal(records[1].temperature, 21);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

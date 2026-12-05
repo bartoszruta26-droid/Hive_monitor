@@ -316,14 +316,22 @@ async function fetchHiveData() {
             logMessage("warn", `Pominięto niepoprawne lub niejednoznaczne rekordy uli: ${rows.length - validRows.length}`);
         }
 
+        // Apply the same freshness rule to both response shapes, using one clock reading.
+        const observedAt = Date.now() / 1000;
+        const isCurrent = (reportedOnline, seconds) => {
+            if (reportedOnline !== true || seconds === null) return false;
+            const ageSeconds = observedAt - seconds;
+            return ageSeconds >= 0 && ageSeconds <= 60;
+        };
         if (arraySource) {
-            AppState.hives = validRows;
+            AppState.hives = validRows.map(row => {
+                const timestamp = normalizeSampleTimestamp(row.timestamp);
+                return { ...row, timestamp, is_online: isCurrent(row.is_online, timestamp) };
+            });
         } else {
             AppState.hives = validRows.map(([id, hive]) => {
                 const lastSeen = normalizeSampleTimestamp(hive.last_seen);
-                const ageSeconds = lastSeen === null ? null : Date.now() / 1000 - lastSeen;
-                const online = hive.online === true && ageSeconds !== null &&
-                    ageSeconds >= 0 && ageSeconds <= 60;
+                const online = isCurrent(hive.online, lastSeen);
                 return {
                     hive_id: id,
                     temperature: toFiniteNumber(hive.temp),
