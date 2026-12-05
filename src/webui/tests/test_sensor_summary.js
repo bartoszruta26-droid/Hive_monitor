@@ -451,6 +451,22 @@ tests.push(['sensor table shows audio frequency without implying a swarm reading
     }
 }]);
 
+tests.push(['sensor table lists a confirmed numeric VOC index, including zero', () => {
+    for (const value of [0, 7.25, null, '', '7.25', true, NaN, Infinity]) {
+        card({ voc_idx: value });
+        vm.runInContext('renderSensorsTable()', sandbox);
+        const row = elements.sensorsTable.innerHTML;
+        if (Number.isFinite(value)) {
+            assert.match(row, /VOC-TEST/);
+            assert.ok(row.includes('<td>' + value + '</td>'));
+            assert.doesNotMatch(row, /Brak rzeczywistych odczytów/);
+        } else {
+            assert.doesNotMatch(row, /VOC-TEST/);
+            assert.match(row, /Brak rzeczywistych odczytów/);
+        }
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
