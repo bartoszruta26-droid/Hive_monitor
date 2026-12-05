@@ -105,6 +105,13 @@ const tests = [
         assert.match(card({ audio_dominant_freq: 25, swarm_probability: 0 }),
                      /Rojenie: 0\.0%/);
     }],
+    ['swarming uses a fraction between zero and one without clamping', () => {
+        for (const [value, expected] of [[0, '0.0%'], [0.125, '12.5%'], [1, '100.0%'],
+                [-0.01, '--'], [1.01, '--'], [100, '--'], [Infinity, '--'], ['0.25', '--']]) {
+            assert.ok(card({ audio_dominant_freq: 25, swarm_probability: value })
+                .includes('Rojenie: ' + expected), 'unexpected label for ' + String(value));
+        }
+    }],
     ['missing values do not dilute averages', () => {
         const result = observe([
             { temperature: 24, humidity: null, weight: 20, is_online: true },
@@ -128,6 +135,14 @@ const tests = [
         assert.equal(result.totalWeight, '--');
     }],
 ];
+tests.push(['collector stores only numeric fractions for swarming probability', async () => {
+    for (const [input, expected] of [[0, 0], ['.125', 0.125], [1, 1],
+            ['-0.01', null], [1.01, null], [100, null], [true, null]]) {
+        sandbox.apiFixture = { hives: { TEST: { audio: { freq: 25, swarm_prob: input } } } };
+        const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(hive.swarm_probability, expected, String(input));
+    }
+}]);
 tests.push(['collector time is not a substitute for missing hive sample time', async () => {
     const now = Math.floor(Date.now() / 1000);
     for (const invalid of [null, undefined, true, 'not a time', ' ', -1, 0, 1e20]) {
