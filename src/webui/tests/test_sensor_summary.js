@@ -302,6 +302,27 @@ tests.push(['only confirmed online status counts and appears as online', () => {
     }
 }]);
 
+tests.push(['a malformed collector row does not discard other valid hives', async () => {
+    sandbox.apiFixture = { hives: { BAD: null, GOOD: { temp: 0 }, WRONG: [] } };
+    const mapped = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.equal(mapped.length, 1);
+    assert.equal(mapped[0].hive_id, 'GOOD');
+    assert.equal(mapped[0].temperature, 0);
+    assert.equal(vm.runInContext('AppState.isConnected', sandbox), true);
+
+    sandbox.apiFixture = [null, { hive_id: 'GOOD', temperature: 0 }, 42, []];
+    const array = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.equal(array.length, 1);
+    assert.equal(array[0].hive_id, 'GOOD');
+
+    sandbox.apiFixture = [null, false];
+    assert.equal((await vm.runInContext('fetchHiveData()', sandbox)).length, 0);
+    assert.equal(vm.runInContext('AppState.isConnected', sandbox), false);
+    sandbox.apiFixture = [];
+    assert.equal((await vm.runInContext('fetchHiveData()', sandbox)).length, 0);
+    assert.equal(vm.runInContext('AppState.isConnected', sandbox), true);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

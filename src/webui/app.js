@@ -286,10 +286,21 @@ async function fetchHiveData() {
             return Number.isFinite(number) ? number : null;
         };
 
-        if (Array.isArray(source)) {
-            AppState.hives = source;
+        const isHiveRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+        const arraySource = Array.isArray(source);
+        const rows = arraySource ? source : Object.entries(source);
+        const validRows = rows.filter(row => isHiveRecord(arraySource ? row : row[1]));
+        if (rows.length && !validRows.length) {
+            throw new Error('Nieprawidłowa odpowiedź kolektora: brak poprawnych rekordów uli');
+        }
+        if (validRows.length !== rows.length) {
+            logMessage("warn", `Pominięto niepoprawne rekordy uli: ${rows.length - validRows.length}`);
+        }
+
+        if (arraySource) {
+            AppState.hives = validRows;
         } else {
-            AppState.hives = Object.entries(source).map(([id, hive]) => {
+            AppState.hives = validRows.map(([id, hive]) => {
                 const lastSeen = normalizeSampleTimestamp(hive.last_seen);
                 const ageSeconds = lastSeen === null ? null : Date.now() / 1000 - lastSeen;
                 const online = hive.online === true && ageSeconds !== null &&
