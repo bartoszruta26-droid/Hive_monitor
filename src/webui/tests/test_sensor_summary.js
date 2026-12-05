@@ -63,7 +63,7 @@ const tests = [
         }
     }],
     ['battery details and dashboard distinguish zero percent from unavailable', () => {
-        for (const [value, expected] of [[0, '0'], [100, '100'], [null, '--'], [undefined, '--']]) {
+        for (const [value, expected] of [[0, '0'], [48.5, '48\\.5'], [100, '100'], [null, '--'], [undefined, '--'], [NaN, '--'], [Infinity, '--'], ['25', '--']]) {
             const dash = card({ battery_level: value });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
             const metric = new RegExp(
