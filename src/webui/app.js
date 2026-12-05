@@ -380,6 +380,11 @@ function swarmReading(value) {
     return fraction === null ? null : `${(fraction * 100).toFixed(1)}%`;
 }
 
+function co2Reading(available, value) {
+    return available === true && Number.isFinite(value) && value > 0
+        ? `${value} ppm` : null;
+}
+
 function audioReading(value) {
     if (!Number.isFinite(value) || value <= 0) return null;
     return `${value < 1 ? value : value.toFixed(0)} Hz`;
@@ -438,8 +443,7 @@ function renderDashboard() {
         const motionText = motionReading(hive.motion_detected) ?? '--';
         const swarm = swarmReading(hive.swarm_probability);
         
-        const co2Text = Number.isFinite(hive.co2_eq) && hive.co2_eq > 0
-            ? `${hive.co2_eq} ppm` : 'brak odczytu';
+        const co2Text = co2Reading(hive.co2_available, hive.co2_eq) ?? 'brak odczytu';
 
         return `
             <div class="card">
@@ -852,12 +856,13 @@ function viewHiveDetails(hiveId) {
         const motion = motionReading(hive.motion_detected);
         const swarm = swarmReading(hive.swarm_probability);
         const audio = audioReading(hive.audio_dominant_freq);
+        const co2 = co2Reading(hive.co2_available, hive.co2_eq);
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
             [Number.isFinite(hive.weight), 'weight', 'Waga'],
             [normalizePercentage(hive.battery_level) !== null, 'bat', 'Bateria'],
-            [hive.co2_available === true && Number.isFinite(hive.co2_eq) && hive.co2_eq > 0, 'co2', 'CO₂'],
+            [co2 !== null, 'co2', `CO₂: ${co2}`],
             [audio !== null, 'audio', `Audio: ${audio}`],
             [swarm !== null, 'audio', `Rojenie: ${swarm}`],
             [Number.isFinite(hive.voc_idx), 'audio', `VOC: ${hive.voc_idx}`],

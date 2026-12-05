@@ -405,6 +405,21 @@ tests.push(['legacy online status requires a fresh confirmed sample timestamp', 
     assert.equal(records[1].temperature, 21);
 }]);
 
+tests.push(['confirmed CO₂ uses the same ppm number in overview and details', () => {
+    const dashboard = card({ co2_available: true, co2_eq: 650.25 });
+    vm.runInContext("viewHiveDetails('TEST')", sandbox);
+    assert.match(dashboard, /CO₂: 650\.25 ppm</);
+    assert.match(detailsContent.innerHTML, /CO₂: 650\.25 ppm</);
+
+    for (const [available, ppm] of [[false, 650.25], ['true', 650.25],
+        [true, null], [true, 0], [true, '650.25'], [true, Infinity]]) {
+        const overview = card({ co2_available: available, co2_eq: ppm });
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.doesNotMatch(overview, /CO₂: [^<]+ ppm</);
+        assert.doesNotMatch(detailsContent.innerHTML, /badge-co2/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
