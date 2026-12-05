@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ids = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
-    'totalWeight', 'alertsCount', 'hiveCards'];
+    'totalWeight', 'alertsCount', 'hiveCards', 'sensorsTable'];
 const elements = Object.fromEntries(ids.map(id => [id, { style: {} }]));
 const detailsContent = { innerHTML: '' };
 elements.hiveDetailsModal = {
@@ -13,6 +13,8 @@ elements.hiveDetailsModal = {
 };
 const sandbox = vm.createContext({
     console,
+    AbortSignal,
+    fetch: async () => ({ ok: true, json: async () => sandbox.apiFixture }),
     document: {
         addEventListener() {},
         getElementById(id) { return elements[id] ?? null; },
@@ -126,14 +128,49 @@ const tests = [
         assert.equal(result.totalWeight, '--');
     }],
 ];
-let failures = 0;
-for (const [name, run] of tests) {
-    try {
-        run();
-        console.log('PASS', name);
-    } catch (error) {
-        failures++;
-        console.error('FAIL', name, error.message);
+tests.push(['collector time is not a substitute for missing hive sample time', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const invalid of [null, undefined, true, 'not a time', ' ', -1, 0, 1e20]) {
+        sandbox.apiFixture = { timestamp: now, hives: { TEST: { last_seen: invalid, online: true } } };
+        const [hive] = await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(hive.timestamp, null, String(invalid));
+        assert.equal(hive.is_online, false, String(invalid));
     }
+    sandbox.apiFixture = { timestamp: now + 5, hives: { TEST: { last_seen: String(now - 5), online: true } } };
+    const [valid] = await vm.runInContext('fetchHiveData()', sandbox);
+    assert.equal(valid.timestamp, now - 5);
+    assert.equal(valid.is_online, true);
+}]);
+
+tests.push(['sensor table and dialog render a valid sample time or an explicit absence', () => {
+    for (const bad of [null, undefined, true, NaN, Infinity, 'invalid', -1, 0, 1e20]) {
+        card({ timestamp: bad, temperature: 21 });
+        vm.runInContext('renderSensorsTable()', sandbox);
+        const panel = elements.sensorsTable.innerHTML;
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.match(panel, /Brak znacznika czasu/);
+        assert.match(detailsContent.innerHTML, /Brak znacznika czasu/);
+    }
+    const now = 1760000000;
+    const rendered = new Date(now * 1000).toLocaleString('pl-PL');
+    card({ timestamp: now, temperature: 21 });
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.ok(elements.sensorsTable.innerHTML.includes(rendered));
+    vm.runInContext("viewHiveDetails('TEST')", sandbox);
+    assert.ok(detailsContent.innerHTML.includes(rendered));
+}]);
+
+async function main() {
+    let failures = 0;
+    for (const [name, run] of tests) {
+        try {
+            await run();
+            console.log('PASS', name);
+        } catch (error) {
+            failures++;
+            console.error('FAIL', name, error.message);
+        }
+    }
+    process.exitCode = failures ? 1 : 0;
 }
-process.exitCode = failures ? 1 : 0;
+main();
