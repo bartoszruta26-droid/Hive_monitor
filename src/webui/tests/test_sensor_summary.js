@@ -764,6 +764,37 @@ tests.push(['summary distinguishes zero verified online from an unconfirmed conn
     assert.equal(elements.summaryCoverage.textContent, '');
 }]);
 
+tests.push(['summary discloses measurement coverage even when every hive record arrived', async () => {
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    await refresh({
+        BOTH: { temp: 0, hum: 0, weight: 0, online: false },
+        HUM: { hum: 40, online: false },
+        NONE: { temp: null, hum: 120, online: false },
+    });
+    const text = elements.summaryCoverage.textContent;
+    assert.doesNotMatch(text, /tylko odebrane rekordy/);
+    assert.ok(text.includes('temperatura (średnia i alerty): 1/3'));
+    assert.ok(text.includes('wilgotność: 2/3'));
+    assert.ok(text.includes('waga: 1/3'));
+    assert.equal(elements.avgTemp.textContent, '0.0');
+    assert.equal(elements.avgHumidity.textContent, '20.0');
+    assert.equal(elements.totalWeight.textContent, '0.00');
+    assert.equal(elements.alertsCount.textContent, 0);
+
+    await refresh({ BOTH: { temp: 0, hum: 0, weight: 0, online: false },
+        ALSO: { temp: 5, hum: 20, weight: 2, online: false } });
+    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.equal(elements.totalWeight.textContent, '2.00');
+    await refresh({ NONE: { online: false } });
+    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.equal(elements.avgTemp.textContent, '--');
+    assert.equal(elements.alertsCount.textContent, '--');
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
