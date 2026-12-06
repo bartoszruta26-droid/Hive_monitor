@@ -516,6 +516,24 @@ tests.push(['sensor table lists a swarm estimate independently of audio frequenc
     }
 }]);
 
+tests.push(['legacy collector rows preserve numeric strings without inventing missing samples', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = [
+        { hive_id: 'REAL', timestamp: now, temperature: '0', humidity: '53.5', weight: '1.25',
+            battery_level: '0', voc_idx: '0', audio_dominant_freq: '25.75', swarm_probability: '0.5' },
+        { hive_id: 'ABSENT', timestamp: now, temperature: '', humidity: '110', weight: '---',
+            battery_level: '-1', voc_idx: null, audio_dominant_freq: 'NaN', swarm_probability: '2' }
+    ];
+    const records = await vm.runInContext('fetchHiveData()', sandbox);
+    const fields = ['temperature', 'humidity', 'weight', 'battery_level', 'voc_idx',
+        'audio_dominant_freq', 'swarm_probability'];
+    assert.deepEqual(fields.map(k => records[0][k]), [0, 53.5, 1.25, 0, 0, 25.75, 0.5]);
+    assert.deepEqual(fields.map(k => records[1][k]), fields.map(() => null));
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /25[.]75 Hz/);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /BAT-ABSENT/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
