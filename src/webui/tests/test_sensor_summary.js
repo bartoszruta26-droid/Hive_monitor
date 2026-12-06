@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ids = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
-    'totalWeight', 'alertsCount', 'hiveCards', 'sensorsTable'];
+    'totalWeight', 'alertsCount', 'hiveCards', 'sensorsTable', 'summaryCoverage'];
 const elements = Object.fromEntries(ids.map(id => [id, { style: {} }]));
 const detailsContent = { innerHTML: '' };
 elements.hiveDetailsModal = {
@@ -728,6 +728,25 @@ tests.push(['hive details fallback preserves coverage and verified zero', async 
     } finally {
         elements.hiveDetailsModal = modal;
     }
+}]);
+
+tests.push(['summary explains partial aggregation and clears warning after a complete response', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.match(html, /id="summaryCoverage" role="status"/);
+    const refresh = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    await refresh({ hives: { FICT: { temp: 0 }, INVALID: null } });
+    assert.match(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
+    assert.equal(elements.avgTemp.textContent, '0.0');
+    await refresh({ hives: {} });
+    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.equal(elements.totalHives.textContent, 0);
+    await refresh(null);
+    assert.match(elements.summaryCoverage.textContent, /nie odebrano/i);
+    assert.equal(elements.totalHives.textContent, '--');
 }]);
 
 async function main() {

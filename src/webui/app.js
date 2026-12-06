@@ -560,6 +560,12 @@ function updateSummaryMetrics() {
     }
     
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
+    const coverageEl = document.getElementById('summaryCoverage');
+    const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.'
+        : AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '';
+    if (coverageEl && coverageEl.textContent !== coverageMessage) {
+        coverageEl.textContent = coverageMessage;
+    }
     totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
     onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true).length : '--';
     
