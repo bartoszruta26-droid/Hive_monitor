@@ -916,6 +916,7 @@ function viewHiveDetails(hiveId) {
         return;
     }
     
+    const partialCoverage = AppState.hiveSnapshotPartial === true;
     const modal = document.getElementById('hiveDetailsModal');
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
@@ -924,7 +925,7 @@ function viewHiveDetails(hiveId) {
         const audio = audioReading(hive.audio_dominant_freq);
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
         const status = hiveConnectionStatus(hive);
-        const coverageNote = AppState.hiveSnapshotPartial === true
+        const coverageNote = partialCoverage
             ? '<p class="form-group">Niepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.</p>'
             : '';
         const sampleBadges = [
@@ -991,7 +992,9 @@ function viewHiveDetails(hiveId) {
         const temperature = reading(hive.temperature, 1, '°C');
         const humidity = reading(normalizePercentage(hive.humidity), 1, '%RH');
         const weight = reading(hive.weight, 3, 'kg');
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}`);
+        const coverageNote = partialCoverage
+            ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}${coverageNote}`);
     }
 }
 

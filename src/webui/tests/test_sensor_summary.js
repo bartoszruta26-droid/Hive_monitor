@@ -711,6 +711,25 @@ tests.push(['existing hive details disclose partial collector coverage and clear
     }
 }]);
 
+tests.push(['hive details fallback preserves coverage and verified zero', async () => {
+    const modal = elements.hiveDetailsModal;
+    delete elements.hiveDetailsModal;
+    try {
+        for (const [fixture, isPartial] of [
+            [{ hives: { FICT: { temp: 0 }, INVALID: null } }, true],
+            [{ hives: { FICT: { temp: 0 } } }, false]
+        ]) {
+            sandbox.apiFixture = fixture;
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            assert.match(sandbox.lastAlert, /Temp=0[.]0 °C/);
+            assert.equal(sandbox.lastAlert.includes('Niepełna odpowiedź kolektora'), isPartial);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
