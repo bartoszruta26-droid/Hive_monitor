@@ -326,7 +326,18 @@ async function fetchHiveData() {
         if (arraySource) {
             AppState.hives = validRows.map(row => {
                 const timestamp = normalizeSampleTimestamp(row.timestamp);
-                return { ...row, timestamp, is_online: isCurrent(row.is_online, timestamp) };
+                return {
+                    ...row,
+                    temperature: toFiniteNumber(row.temperature),
+                    humidity: normalizePercentage(toFiniteNumber(row.humidity)),
+                    weight: toFiniteNumber(row.weight),
+                    battery_level: normalizePercentage(toFiniteNumber(row.battery_level)),
+                    voc_idx: toFiniteNumber(row.voc_idx),
+                    audio_dominant_freq: toFiniteNumber(row.audio_dominant_freq),
+                    swarm_probability: normalizeSwarmProbability(toFiniteNumber(row.swarm_probability)),
+                    timestamp,
+                    is_online: isCurrent(row.is_online, timestamp)
+                };
             });
         } else {
             AppState.hives = validRows.map(([id, hive]) => {
