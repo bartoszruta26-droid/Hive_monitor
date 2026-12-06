@@ -1018,9 +1018,11 @@ function viewHiveDetails(hiveId) {
         const temperature = reading(hive.temperature, 1, '°C');
         const humidity = reading(normalizePercentage(hive.humidity), 1, '%RH');
         const weight = reading(hive.weight, 3, 'kg');
+        const battery = normalizePercentage(hive.battery_level);
+        const batteryText = battery === null ? '--' : `${battery}%`;
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
     }
 }
 
