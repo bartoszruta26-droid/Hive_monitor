@@ -325,6 +325,9 @@ async function fetchHiveData() {
             const ageSeconds = observedAt - seconds;
             return ageSeconds >= 0 && ageSeconds <= 60;
         };
+        const isUnconfirmed = (reportedOnline, seconds) =>
+            typeof reportedOnline !== 'boolean'
+            || (reportedOnline === true && (seconds === null || seconds > observedAt));
         if (arraySource) {
             AppState.hives = validRows.map(row => {
                 const timestamp = normalizeSampleTimestamp(row.timestamp);
@@ -338,7 +341,8 @@ async function fetchHiveData() {
                     audio_dominant_freq: toFiniteNumber(row.audio_dominant_freq),
                     swarm_probability: normalizeSwarmProbability(toFiniteNumber(row.swarm_probability)),
                     timestamp,
-                    is_online: isCurrent(row.is_online, timestamp)
+                    is_online: isCurrent(row.is_online, timestamp),
+                    connectionUnconfirmed: isUnconfirmed(row.is_online, timestamp)
                 };
             });
         } else {
@@ -357,6 +361,7 @@ async function fetchHiveData() {
                     voc_idx: toFiniteNumber(hive.voc),
                     motion_detected: hive.motion ?? null,
                     is_online: online,
+                    connectionUnconfirmed: isUnconfirmed(hive.online, lastSeen),
                     audio_dominant_freq: toFiniteNumber(hive.audio?.freq),
                     swarm_probability: normalizeSwarmProbability(toFiniteNumber(hive.audio?.swarm_prob)),
                     timestamp: lastSeen
@@ -431,6 +436,15 @@ function formatSensorReading(value, decimals) {
     return Number.isFinite(value) ? value.toFixed(decimals) : '--';
 }
 
+function hiveConnectionStatus(hive) {
+    if (hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean') {
+        return { className: 'status-warning', label: 'NIEPOTWIERDZONY' };
+    }
+    return hive.is_online
+        ? { className: 'status-online', label: 'ONLINE' }
+        : { className: 'status-offline', label: 'OFFLINE' };
+}
+
 function renderDashboard() {
     const hiveCardsContainer = document.getElementById('hiveCards');
     
@@ -461,8 +475,7 @@ function renderDashboard() {
         ? '<p class="card" style="grid-column: 1/-1;">Niepełne dane z kolektora. Liczniki i podsumowanie obejmują tylko odczytane ule.</p>'
         : '';
     hiveCardsContainer.innerHTML = partialWarning + AppState.hives.map(hive => {
-        const statusClass = hive.is_online === true ? 'status-online' : 'status-offline';
-        const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
+        const { className: statusClass, label: statusText } = hiveConnectionStatus(hive);
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const audio = audioReading(hive.audio_dominant_freq);
         const motionText = motionReading(hive.motion_detected) ?? '--';
@@ -576,7 +589,7 @@ function renderSensorsTable() {
     const sensors = [];
     AppState.hives.forEach(hive => {
         const lastRead = formatSampleTimestamp(hive.timestamp);
-        const status = hive.is_online === true ? 'active' : 'inactive';
+        const status = hiveConnectionStatus(hive);
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
         if (Number.isFinite(hive.weight)) sensors.push({ id: `WGT-${hive.hive_id}`, type: 'Waga', hive: hive.hive_id, value: `${hive.weight.toFixed(3)} kg`, status, lastRead });
@@ -612,7 +625,7 @@ function renderSensorsTable() {
             <td>${escapeHtml(sensor.type)}</td>
             <td>${escapeHtml(sensor.hive)}</td>
             <td>${escapeHtml(sensor.value)}</td>
-            <td><span class="card-status ${sensor.status === 'active' ? 'status-online' : 'status-offline'}">${sensor.status === 'active' ? 'ONLINE' : 'OFFLINE'}</span></td>
+            <td><span class="card-status ${sensor.status.className}">${sensor.status.label}</span></td>
             <td>${escapeHtml(sensor.lastRead)}</td>
         </tr>
     `).join('');
@@ -910,6 +923,7 @@ function viewHiveDetails(hiveId) {
         const swarm = swarmReading(hive.swarm_probability);
         const audio = audioReading(hive.audio_dominant_freq);
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
+        const status = hiveConnectionStatus(hive);
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
@@ -951,9 +965,9 @@ function viewHiveDetails(hiveId) {
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Status:</label>
-                    <span class="card-status ${hive.is_online === true ? 'status-online' : 'status-offline'}">
-                        ${hive.is_online === true ? 'ONLINE' : 'OFFLINE'}
+                    <label>Status ula:</label>
+                    <span class="card-status ${status.className}">
+                        ${status.label}
                     </span>
                 </div>
                 <div class="form-group">
