@@ -590,6 +590,28 @@ tests.push(['sensor table distinguishes unavailable snapshots from empty hives a
     assert.match(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów sensorów/);
 }]);
 
+tests.push(['dashboard discloses a partial collector snapshot and clears the notice after recovery', async () => {
+    const render = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('renderDashboard()', sandbox);
+        return elements.hiveCards.innerHTML;
+    };
+
+    for (const partial of [
+        { hives: { FICT: { temp: 24 }, BROKEN: null } },
+        [{ hive_id: 'FICT', temperature: 24 }, { temperature: 20 }]
+    ]) {
+        assert.match(await render(partial), /Niepełne dane z kolektora/);
+        assert.equal(elements.totalHives.textContent, 1);
+        assert.match(elements.hiveCards.innerHTML, /FICT/);
+        assert.doesNotMatch(await render({ hives: { FICT: { temp: 24 } } }), /Niepełne dane/);
+        assert.match(await render(partial), /Niepełne dane z kolektora/);
+        assert.doesNotMatch(await render(null), /Niepełne dane/);
+        assert.equal(elements.totalHives.textContent, '--');
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
