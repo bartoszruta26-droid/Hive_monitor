@@ -491,6 +491,14 @@ tests.push(['unknown temperature is not zero temperature alerts', () => {
     assert.equal(observe([{ temperature: 99 }, { temperature: null }]).alertsCount, 1);
 }]);
 
+tests.push(['fractional audio above one Hz is consistent in all three views', () => {
+    const overview = card({ audio_dominant_freq: 25.75 });
+    vm.runInContext("viewHiveDetails('TEST'); renderSensorsTable()", sandbox);
+    assert.match(overview, /Audio:<\/strong> 25\.75 Hz/);
+    assert.match(detailsContent.innerHTML, /Audio: 25\.75 Hz/);
+    assert.match(elements.sensorsTable.innerHTML, /25\.75 Hz/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
