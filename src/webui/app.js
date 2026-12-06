@@ -527,6 +527,10 @@ function renderDashboard() {
                     </div>
                 </div>
                 
+                <p style="margin-top: 0.5rem;">
+                    <strong>Znacznik rekordu:</strong> ${escapeHtml(formatSampleTimestamp(hive.timestamp))}
+                </p>
+
                 ${audio !== null || swarm !== null ? `
                 <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #666;">
                     ${audio !== null ? `<strong>Audio:</strong> ${audio} | ` : ''}

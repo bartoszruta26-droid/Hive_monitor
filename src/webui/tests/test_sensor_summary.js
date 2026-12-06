@@ -812,6 +812,17 @@ tests.push(['sensor table and details identify future record timestamps without 
     }
 }]);
 
+tests.push(['dashboard distinguishes observed, future and missing record timestamps', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const past = card({ timestamp: now - 60, temperature: 0 });
+    assert.match(past, /Znacznik rekordu:/);
+    assert.doesNotMatch(past, /znacznik z przyszłości|Brak znacznika czasu/);
+    const future = card({ timestamp: now + 3600, temperature: 0 });
+    assert.match(future, /znacznik z przyszłości/);
+    assert.match(future, /class="metric-value">0\.0</);
+    assert.match(card({ timestamp: null }), /Brak znacznika czasu/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
