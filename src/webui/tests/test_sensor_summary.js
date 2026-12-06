@@ -294,10 +294,10 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
             card({ temperature: null, humidity: 101, weight: NaN });
             sandbox.lastAlert = null;
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
             card({ temperature: 0, humidity: 0, weight: 0 });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
         }
     } finally {
         elements.hiveDetailsModal = savedModal;
@@ -842,6 +842,25 @@ tests.push(['details fallback retains the hive record time and connection status
             if (label) assert.ok(sandbox.lastAlert.includes(label));
             else assert.doesNotMatch(sandbox.lastAlert, /znacznik z przyszłości|Brak znacznika czasu/);
             assert.match(sandbox.lastAlert, /Temp=0[.]0 °C/);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
+}]);
+
+tests.push(['details fallback preserves the same verified battery reading as the modal', async () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        for (const [bat, expected] of [[0, '0%'], [100, '100%'], [25.75, '25.75%'], [null, '--'], [101, '--']]) {
+            sandbox.apiFixture = { hives: { FICT: { bat, online: false } } };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            elements.hiveDetailsModal = modal;
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            const htmlValue = expected === '--' ? '--' : expected.slice(0, -1);
+            assert.ok(detailsContent.innerHTML.includes('>' + htmlValue + '</div>'));
+            elements.hiveDetailsModal = null;
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            assert.ok(sandbox.lastAlert.split('\n').includes('Bateria: ' + expected));
         }
     } finally {
         elements.hiveDetailsModal = modal;
