@@ -633,6 +633,25 @@ tests.push(['sensor table identifies partial snapshots even when no received row
     assert.doesNotMatch(await render(null), /Niepełne dane/);
 }]);
 
+tests.push(['hive details distinguish missing from not received', async () => {
+    const missing = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        sandbox.lastAlert = '';
+        vm.runInContext("viewHiveDetails('UNLISTED')", sandbox);
+        return sandbox.lastAlert;
+    };
+    assert.match(await missing(null), /Nie można sprawdzić ula.*dane z kolektora są niedostępne/);
+    assert.match(
+        await missing({ hives: { FICT: { temp: 0 }, INVALID: null } }),
+        /Nie odebrano danych ula.*odpowiedź kolektora jest niepełna/,
+    );
+    vm.runInContext("viewHiveDetails('FICT')", sandbox);
+    assert.match(detailsContent.innerHTML, /Szczegóły ula FICT/);
+    assert.match(detailsContent.innerHTML, /0[.]0/);
+    assert.equal(await missing({ hives: { FICT: { temp: 0 } } }), 'Nie znaleziono ula UNLISTED');
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
