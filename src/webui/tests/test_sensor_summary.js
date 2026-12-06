@@ -325,7 +325,7 @@ tests.push(['only confirmed online status counts and appears as online', () => {
     const fixtures = [true, false, undefined, null, "true", "false", 1, 0];
     assert.equal(observe(fixtures.map(is_online => ({ is_online }))).onlineHives, 1);
     for (const is_online of fixtures) {
-        const expected = is_online === true ? 'status-online' : 'status-offline';
+        const expected = is_online === true ? 'status-online' : is_online === false ? 'status-offline' : 'status-warning';
         const badge = new RegExp('card-status ' + expected);
         assert.match(card({ is_online, temperature: 0 }), badge);
         vm.runInContext("viewHiveDetails('TEST'); renderSensorsTable()", sandbox);
@@ -668,6 +668,25 @@ tests.push(['sensor headers describe the value, hive status and hive record time
 
     vm.runInContext("viewHiveDetails('TEST')", sandbox);
     assert.match(detailsContent.innerHTML, /Czas rekordu ula:<\/label>/);
+}]);
+
+tests.push(['unknown connectivity is not presented as confirmed offline in any view', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const fixture of [
+        { hives: { FICT: { temp: 24, online: true }, OFF: { temp: 20, online: false } } },
+        [{ hive_id: 'FICT', temperature: 24, timestamp: now }, { hive_id: 'OFF', temperature: 20, is_online: false }]
+    ]) {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData();', sandbox);
+        vm.runInContext("renderDashboard(); renderSensorsTable(); viewHiveDetails('FICT');", sandbox);
+        assert.match(elements.hiveCards.innerHTML, /NIEPOTWIERDZONY/);
+        assert.match(elements.sensorsTable.innerHTML, /NIEPOTWIERDZONY/);
+        assert.match(detailsContent.innerHTML, /NIEPOTWIERDZONY/);
+        assert.doesNotMatch(detailsContent.innerHTML, />\s*OFFLINE\s*</);
+        assert.equal(elements.onlineHives.textContent, 0);
+        vm.runInContext("viewHiveDetails('OFF')", sandbox);
+        assert.match(detailsContent.innerHTML, />\s*OFFLINE\s*</);
+    }
 }]);
 
 async function main() {
