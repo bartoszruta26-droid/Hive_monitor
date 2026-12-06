@@ -76,6 +76,7 @@
 #include "network_security.h"
 #include "json_object_parser.h"
 #include "measurement_validation.h"
+#include "weight_integrity.h"
 
 // Uzywamy przestrzeni nazw apiary dla wygody
 using namespace apiary;
@@ -451,85 +452,12 @@ public:
         // =========================================================================
         // --- HX711 WAGA DERIVED (105+ parametrow) ---
         // =========================================================================
-        // Uzywamy weight_raw jako bazy (ADC counts przeliczone na kg)
-        float weight_kg = static_cast<float>(data.weight_raw) / 1000.0f; // Przykladowe przeliczenie
-        if (weight_kg == 0.0f) weight_kg = data.weight; // Fallback do weight
-        
-        // Podstawowe statystyki
-        data.hx711_current = weight_kg;
-        data.hx711_mean = weight_kg;
-        data.hx711_std = 0.05f;
-        data.hx711_min = weight_kg - 0.1f;
-        data.hx711_max = weight_kg + 0.1f;
-        data.hx711_median = weight_kg;
-        data.hx711_range = 0.2f;
-        data.hx711_variance = 0.0025f;
-        data.hx711_cv = data.hx711_std / (data.hx711_mean + 0.001f) * 100.0f;
-        data.hx711_iqr = 0.1f;
-        
-        // Trendy temporalne (brak historii = estymacja)
-        data.hx711_rate = 0.01f;
-        data.hx711_mean_rate = 0.01f;
-        data.hx711_max_pos_rate = 0.05f;
-        data.hx711_max_neg_rate = -0.03f;
-        data.hx711_acceleration = 0.0f;
-        
-        // Trendy okna czasowe
-        data.hx711_slope_1h = 0.01f;
-        data.hx711_slope_4h = 0.008f;
-        data.hx711_slope_24h = 0.005f;
-        data.hx711_corr_1h = 0.8f;
-        data.hx711_corr_4h = 0.7f;
-        data.hx711_corr_24h = 0.6f;
-        data.hx711_direction = 0.5f;
-        
-        // Pozytki i nektar
-        data.hx711_nectar_inflow = std::max(0.0f, data.hx711_slope_1h);
-        data.hx711_nectar_accum = std::max(0.0f, data.hx711_slope_1h * 8.0f);
-        data.hx711_foraging_eff = std::min(100.0f, 50.0f + data.hx711_nectar_inflow * 500.0f);
-        data.hx711_bloom_intensity = data.hx711_foraging_eff / 100.0f;
-        
-        // Produkcja miodu
-        data.hx711_honey_prod_idx = data.hx711_nectar_accum * 0.8f;
-        data.hx711_nectar_quality = 0.7f;
-        
-        // Konsumpcja
-        data.hx711_consumption_rate = 0.02f;
-        data.hx711_daily_consumption = 0.5f;
-        data.hx711_food_reserve_days = weight_kg / data.hx711_daily_consumption;
-        
-        // Zimowla
-        data.hx711_winter_readiness = std::min(100.0f, weight_kg * 2.0f);
-        data.hx711_starvation_risk = (data.hx711_food_reserve_days < 7.0f) ? 0.8f : 0.2f;
-        
-        // Cyklicznosc
-        data.hx711_daily_amplitude = 0.3f;
-        data.hx711_circadian_str = 0.7f;
-        data.hx711_seasonal_trend = 0.1f;
-        
-        // Jakosc sygnalu
-        data.hx711_signal_quality = 85.0f;
-        data.hx711_noise_level = 0.02f;
-        data.hx711_drift_rate = 0.001f;
-        data.hx711_signal_quality = 90.0f;
-        
-        // Anomalie
-        data.hx711_anomaly_flag = 0.1f;
-        data.hx711_drift_rate = 0.0f;
-        data.hx711_dominant_period = 0.0f;
-        
-        // Zdrowie kolonii
-        data.hx711_growth_rate = 0.5f;
-        data.hx711_brood_mass = 0.6f;
-        data.hx711_bee_population = weight_kg * 100.0f;
-        data.hx711_health_score = 80.0f;
-        data.hx711_productivity_idx = data.hx711_foraging_eff * 0.8f;
-        
-        // Prognoza
-        data.hx711_forecast_24h = weight_kg + data.hx711_slope_24h * 24.0f;
-        data.hx711_forecast_conf = 0.7f;
-        data.hx711_forecast_24h = std::max(0.0f, data.hx711_nectar_accum * 0.6f);
-        
+        // Raw HX711 ADC counts are never kilograms. The upstream sender
+        // must supply an explicitly calibrated `weight` field. A single
+        // sample cannot support statistical trends, starvation risk or
+        // colony population predictions.
+        apiary::setCalibratedWeightSingleSample(data);
+
         // =========================================================================
         // --- BAROMETRIC DERIVED (18 parametrow) ---
         // =========================================================================
@@ -789,7 +717,9 @@ public:
                                    (!getValue("temp_raw").empty() ? std::stof(getValue("temp_raw")) : 0.0f);
                 data.humidity = !getValue("hum").empty() ? std::stof(getValue("hum")) : 
                                 (!getValue("hum_raw").empty() ? std::stof(getValue("hum_raw")) : 0.0f);
-                data.weight = !getValue("weight").empty() ? std::stof(getValue("weight")) : 0.0f;
+                const std::string weightKgField = getValue("weight");
+                data.weight_calibrated_available = !weightKgField.empty();
+                data.weight = data.weight_calibrated_available ? std::stof(weightKgField) : 0.0f;
                 data.battery_level = !getValue("bat").empty() ? std::stoi(getValue("bat")) : 0;
                 data.co2_eq = !getValue("co2").empty() ? std::stoi(getValue("co2")) : 
                               (!getValue("co2_raw").empty() ? std::stoi(getValue("co2_raw")) : 0);
@@ -1219,7 +1149,9 @@ public:
             json << "\"motion_intensity\":" << d.radar_motion_intensity << "},";
             
             // HX711 Waga parametry (wybrane z 105+)
-            json << "\"hx711\":{\"mean\":" << d.hx711_mean << ",";
+            json << "\"hx711\":{\"calibrated\":" << (apiary::hasCalibratedWeight(d) ? "true" : "false") << ",";
+            json << "\"raw_counts\":" << d.weight_raw << ",";
+            json << "\"mean\":" << d.hx711_mean << ",";
             json << "\"std\":" << d.hx711_std << ",";
             json << "\"slope_1h\":" << d.hx711_slope_1h << ",";
             json << "\"slope_4h\":" << d.hx711_slope_4h << ",";
