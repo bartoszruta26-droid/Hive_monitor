@@ -50,6 +50,7 @@ const CONFIG = {
 // Stan aplikacji (encapsulated)
 const AppState = {
     hives: [],
+    hiveSnapshotAvailable: false,
     sensors: [],
     effectors: [],
     logs: [],
@@ -361,6 +362,7 @@ async function fetchHiveData() {
                 };
             });
         }
+        AppState.hiveSnapshotAvailable = true;
         AppState.isConnected = true;
         AppState.lastRefresh = new Date();
         updateConnectionStatus(true);
@@ -369,6 +371,7 @@ async function fetchHiveData() {
         logMessage("error", 'Błąd pobierania danych:', error.message);
         AppState.isConnected = false;
         AppState.hives = [];
+        AppState.hiveSnapshotAvailable = false;
         updateConnectionStatus(false);
         return AppState.hives;
     }
@@ -532,8 +535,9 @@ function updateSummaryMetrics() {
         return;
     }
     
-    totalHivesEl.textContent = hives.length;
-    onlineHivesEl.textContent = hives.filter(h => h.is_online === true).length;
+    const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
+    totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
+    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true).length : '--';
     
     const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
     const sum = values => values.reduce((total, value) => total + value, 0);
@@ -810,6 +814,7 @@ async function refreshAllData() {
 function loadDemoData() {
     // Brak danych rzeczywistych oznacza pusty stan, nigdy fikcyjne pomiary.
     AppState.hives = [];
+    AppState.hiveSnapshotAvailable = false;
     AppState.sensors = [];
     AppState.effectors = [];
     renderDashboard();

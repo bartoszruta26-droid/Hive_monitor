@@ -534,6 +534,26 @@ tests.push(['legacy collector rows preserve numeric strings without inventing mi
     assert.doesNotMatch(elements.sensorsTable.innerHTML, /BAT-ABSENT/);
 }]);
 
+tests.push(['a failed snapshot is not the same as a confirmed empty hive collection', async () => {
+    sandbox.apiFixture = { hives: {} };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.equal(elements.totalHives.textContent, 0);
+    assert.equal(elements.onlineHives.textContent, 0);
+
+    sandbox.apiFixture = null;
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.equal(elements.totalHives.textContent, '--');
+    assert.equal(elements.onlineHives.textContent, '--');
+
+    sandbox.apiFixture = [];
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.equal(elements.totalHives.textContent, 0);
+    assert.equal(elements.onlineHives.textContent, 0);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
