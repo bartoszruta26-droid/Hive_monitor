@@ -689,6 +689,28 @@ tests.push(['unknown connectivity is not presented as confirmed offline in any v
     }
 }]);
 
+tests.push(['existing hive details disclose partial collector coverage and clear it after recovery', async () => {
+    const rendered = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        return detailsContent.innerHTML;
+    };
+
+    for (const [partial, complete] of [
+        [{ hives: { FICT: { temp: 0 }, BAD: null } }, { hives: { FICT: { temp: 0 } } }],
+        [[{ hive_id: 'FICT', temperature: 0 }, {}], [{ hive_id: 'FICT', temperature: 0 }]],
+    ]) {
+        const first = await rendered(partial);
+        assert.match(first, /Niepełna odpowiedź kolektora/);
+        assert.match(first, /innych uli/);
+        assert.match(first, /0[.]0/);
+        const second = await rendered(complete);
+        assert.doesNotMatch(second, /Niepełna odpowiedź kolektora/);
+        assert.match(second, /0[.]0/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
