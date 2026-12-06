@@ -499,6 +499,23 @@ tests.push(['fractional audio above one Hz is consistent in all three views', ()
     assert.match(elements.sensorsTable.innerHTML, /25\.75 Hz/);
 }]);
 
+tests.push(['sensor table lists a swarm estimate independently of audio frequency', () => {
+    for (const [value, label] of [[0, '0.0%'], [0.625, '62.5%'], [1, '100.0%'],
+        [null, null], [-0.1, null], [1.01, null], ['0', null]]) {
+        card({ swarm_probability: value, audio_dominant_freq: null });
+        vm.runInContext('renderSensorsTable()', sandbox);
+        const row = elements.sensorsTable.innerHTML;
+        assert.doesNotMatch(row, /AUDIO-TEST/);
+        if (label === null) {
+            assert.doesNotMatch(row, /SWARM-TEST/);
+        } else {
+            assert.match(row, /SWARM-TEST/);
+            assert.match(row, /Szacunek rojenia/);
+            assert.ok(row.includes('<td>' + label + '</td>'));
+        }
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
