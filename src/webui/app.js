@@ -51,6 +51,7 @@ const CONFIG = {
 const AppState = {
     hives: [],
     hiveSnapshotAvailable: false,
+    hiveSnapshotPartial: false,
     sensors: [],
     effectors: [],
     logs: [],
@@ -363,6 +364,7 @@ async function fetchHiveData() {
             });
         }
         AppState.hiveSnapshotAvailable = true;
+        AppState.hiveSnapshotPartial = validRows.length !== rows.length;
         AppState.isConnected = true;
         AppState.lastRefresh = new Date();
         updateConnectionStatus(true);
@@ -372,6 +374,7 @@ async function fetchHiveData() {
         AppState.isConnected = false;
         AppState.hives = [];
         AppState.hiveSnapshotAvailable = false;
+        AppState.hiveSnapshotPartial = false;
         updateConnectionStatus(false);
         return AppState.hives;
     }
@@ -454,7 +457,10 @@ function renderDashboard() {
         return;
     }
     
-    hiveCardsContainer.innerHTML = AppState.hives.map(hive => {
+    const partialWarning = AppState.hiveSnapshotPartial === true
+        ? '<p class="card" style="grid-column: 1/-1;">Niepełne dane z kolektora. Liczniki i podsumowanie obejmują tylko odczytane ule.</p>'
+        : '';
+    hiveCardsContainer.innerHTML = partialWarning + AppState.hives.map(hive => {
         const statusClass = hive.is_online === true ? 'status-online' : 'status-offline';
         const statusText = hive.is_online === true ? 'ONLINE' : 'OFFLINE';
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
@@ -827,6 +833,7 @@ function loadDemoData() {
     AppState.hiveSnapshotAvailable = false;
     AppState.sensors = [];
     AppState.effectors = [];
+    AppState.hiveSnapshotPartial = false;
     renderDashboard();
     renderSensorsTable();
     renderEffectorsTable();
