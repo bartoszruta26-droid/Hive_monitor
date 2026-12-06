@@ -749,6 +749,21 @@ tests.push(['summary explains partial aggregation and clears warning after a com
     assert.equal(elements.totalHives.textContent, '--');
 }]);
 
+tests.push(['summary distinguishes zero verified online from an unconfirmed connection', async () => {
+    const refresh = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    await refresh({ hives: { FICT: { temp: 0, online: true }, OFF: { online: false }, BAD: null } });
+    assert.equal(elements.onlineHives.textContent, 0);
+    assert.match(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
+    assert.match(elements.summaryCoverage.textContent, /Ule bez potwierdzonego statusu: 1/);
+    await refresh({ hives: { FICT: { temp: 0, online: false } } });
+    assert.equal(elements.onlineHives.textContent, 0);
+    assert.equal(elements.summaryCoverage.textContent, '');
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

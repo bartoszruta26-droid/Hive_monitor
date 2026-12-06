@@ -436,8 +436,12 @@ function formatSensorReading(value, decimals) {
     return Number.isFinite(value) ? value.toFixed(decimals) : '--';
 }
 
+function isHiveConnectionUnconfirmed(hive) {
+    return hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean';
+}
+
 function hiveConnectionStatus(hive) {
-    if (hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean') {
+    if (isHiveConnectionUnconfirmed(hive)) {
         return { className: 'status-warning', label: 'NIEPOTWIERDZONY' };
     }
     return hive.is_online
@@ -561,13 +565,16 @@ function updateSummaryMetrics() {
     
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
-    const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.'
-        : AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '';
+    const unknownConnections = hives.filter(isHiveConnectionUnconfirmed).length;
+    const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
+        AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
+        unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
+    ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
         coverageEl.textContent = coverageMessage;
     }
     totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
-    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true).length : '--';
+    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true && !isHiveConnectionUnconfirmed(h)).length : '--';
     
     const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
     const sum = values => values.reduce((total, value) => total + value, 0);
