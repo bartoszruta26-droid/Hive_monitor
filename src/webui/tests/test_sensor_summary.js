@@ -294,10 +294,10 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
             card({ temperature: null, humidity: 101, weight: NaN });
             sandbox.lastAlert = null;
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nRuch: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
             card({ temperature: 0, humidity: 0, weight: 0 });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nRuch: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
         }
     } finally {
         elements.hiveDetailsModal = savedModal;
@@ -861,6 +861,21 @@ tests.push(['details fallback preserves the same verified battery reading as the
             elements.hiveDetailsModal = null;
             vm.runInContext("viewHiveDetails('FICT')", sandbox);
             assert.ok(sandbox.lastAlert.split('\n').includes('Bateria: ' + expected));
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
+}]);
+
+tests.push(['text details expose verified motion without treating missing data as no motion', async () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        elements.hiveDetailsModal = null;
+        for (const [motion, expected] of [[false, 'NIE'], [0, 'NIE'], [1, 'TAK'], [true, 'TAK'], [null, '--'], ['false', '--']]) {
+            sandbox.apiFixture = { hives: { FICT: { motion, online: false } } };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            assert.ok(sandbox.lastAlert.split('\n').includes('Ruch: ' + expected));
         }
     } finally {
         elements.hiveDetailsModal = modal;
