@@ -529,13 +529,14 @@ function updateSummaryMetrics() {
     const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
     const weights = readings('weight');
 
-    avgTempEl.textContent = average(readings('temperature'));
+    const temperatures = readings('temperature');
+    avgTempEl.textContent = average(temperatures);
     avgHumidityEl.textContent = average(readings('humidity').filter(value => normalizePercentage(value) !== null));
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
-    const alerts = readings('temperature').filter(value => value > CONFIG.settings.alertThreshold).length;
-    alertsCountEl.textContent = alerts;
+    const alerts = temperatures.filter(value => value > CONFIG.settings.alertThreshold).length;
+    alertsCountEl.textContent = temperatures.length ? alerts : '--';
     alertsCountEl.style.color = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
 }
 

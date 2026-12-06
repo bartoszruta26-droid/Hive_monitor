@@ -484,6 +484,13 @@ tests.push(['sensor table distinguishes confirmed no motion from missing data', 
     }
 }]);
 
+tests.push(['unknown temperature is not zero temperature alerts', () => {
+    assert.equal(observe([]).alertsCount, '--');
+    assert.equal(observe([{ temperature: null }, { temperature: '0' }]).alertsCount, '--');
+    assert.equal(observe([{ temperature: 0 }]).alertsCount, 0);
+    assert.equal(observe([{ temperature: 99 }, { temperature: null }]).alertsCount, 1);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
