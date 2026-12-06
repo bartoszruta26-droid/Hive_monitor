@@ -563,12 +563,23 @@ function updateSummaryMetrics() {
         return;
     }
     
+    const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
+    const temperatures = readings('temperature');
+    const humidities = readings('humidity').filter(value => normalizePercentage(value) !== null);
+    const weights = readings('weight');
+    const sampleCoverage = [
+        ['temperatura (średnia i alerty)', temperatures.length],
+        ['wilgotność', humidities.length],
+        ['waga', weights.length],
+    ].filter(([, count]) => count > 0 && count < hives.length)
+        .map(([label, count]) => `${label}: ${count}/${hives.length}`);
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
     const unknownConnections = hives.filter(isHiveConnectionUnconfirmed).length;
     const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
+        sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
         coverageEl.textContent = coverageMessage;
@@ -576,14 +587,10 @@ function updateSummaryMetrics() {
     totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
     onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true && !isHiveConnectionUnconfirmed(h)).length : '--';
     
-    const readings = field => hives.map(hive => hive[field]).filter(Number.isFinite);
     const sum = values => values.reduce((total, value) => total + value, 0);
     const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
-    const weights = readings('weight');
-
-    const temperatures = readings('temperature');
     avgTempEl.textContent = average(temperatures);
-    avgHumidityEl.textContent = average(readings('humidity').filter(value => normalizePercentage(value) !== null));
+    avgHumidityEl.textContent = average(humidities);
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
