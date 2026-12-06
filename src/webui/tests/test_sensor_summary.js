@@ -554,6 +554,24 @@ tests.push(['a failed snapshot is not the same as a confirmed empty hive collect
     assert.equal(elements.onlineHives.textContent, 0);
 }]);
 
+tests.push(['dashboard explains confirmed empty collections separately from unavailable snapshots', async () => {
+    sandbox.apiFixture = null;
+    await vm.runInContext('fetchHiveData();', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.match(elements.hiveCards.innerHTML, /Brak danych z uli/);
+    assert.match(elements.hiveCards.innerHTML, /Sprawdź połączenie/);
+    assert.doesNotMatch(elements.hiveCards.innerHTML, /Kolektor odpowiada/);
+
+    for (const empty of [{ hives: {} }, []]) {
+        sandbox.apiFixture = empty;
+        await vm.runInContext('fetchHiveData();', sandbox);
+        vm.runInContext('renderDashboard()', sandbox);
+        assert.match(elements.hiveCards.innerHTML, /Brak uli w kolektorze/);
+        assert.match(elements.hiveCards.innerHTML, /Kolektor odpowiada/);
+        assert.doesNotMatch(elements.hiveCards.innerHTML, /Sprawdź połączenie/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

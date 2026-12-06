@@ -437,11 +437,16 @@ function renderDashboard() {
     }
     
     if (!AppState.hives || AppState.hives.length === 0) {
+        const confirmedEmpty = AppState.hiveSnapshotAvailable === true;
+        const title = confirmedEmpty ? 'Brak uli w kolektorze' : 'Brak danych z uli';
+        const hint = confirmedEmpty
+            ? 'Kolektor odpowiada, ale nie ma na liście żadnego ula.'
+            : 'Sprawdź połączenie z kolektorem i spróbuj odświeżyć dane.';
         hiveCardsContainer.innerHTML = `
             <div class="card" style="grid-column: 1/-1; text-align: center; padding: 3rem;">
-                <h3 style="color: #666;">Brak danych z uli</h3>
+                <h3 style="color: #666;">${title}</h3>
                 <p style="color: #999; margin-top: 1rem;">
-                    Uruchom APIARY_COLLECTOR lub sprawdź połączenie sieciowe
+                    ${hint}
                 </p>
             </div>
         `;
