@@ -592,17 +592,21 @@ function renderSensorsTable() {
         if (motion !== null) sensors.push({ id: `MOTION-${hive.hive_id}`, type: 'Czujnik ruchu', hive: hive.hive_id, value: motion, status, lastRead });
     });
 
+    const partial = AppState.hiveSnapshotPartial === true;
+    const warningRow = partial
+        ? '<tr><td colspan="6">Niepełne dane z kolektora. Tabela obejmuje tylko odczytane ule.</td></tr>'
+        : '';
     if (sensors.length === 0) {
         const message = AppState.hives.length > 0
-            ? 'Brak rzeczywistych odczytów sensorów'
+            ? (partial ? 'Brak odczytów sensorów w odebranej części danych' : 'Brak rzeczywistych odczytów sensorów')
             : AppState.hiveSnapshotAvailable === true
                 ? 'Brak uli w kolektorze'
                 : 'Nie udało się odczytać danych z kolektora';
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
+        tbody.innerHTML = warningRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = sensors.map(sensor => `
+    tbody.innerHTML = warningRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
             <td>${escapeHtml(sensor.type)}</td>

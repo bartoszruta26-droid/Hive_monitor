@@ -612,6 +612,27 @@ tests.push(['dashboard discloses a partial collector snapshot and clears the not
     }
 }]);
 
+tests.push(['sensor table identifies partial snapshots even when no received rows have readings', async () => {
+    const render = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('renderSensorsTable()', sandbox);
+        return elements.sensorsTable.innerHTML;
+    };
+
+    const partialWithReading = await render({ hives: { FICT: { temp: 0 }, INVALID: null } });
+    assert.match(partialWithReading, /Niepełne dane z kolektora/);
+    assert.match(partialWithReading, /TEMP-FICT/);
+    assert.match(partialWithReading, /0[.]0 °C/);
+
+    const partialWithoutReading = await render([{ hive_id: 'FICT' }, { temperature: 24 }]);
+    assert.match(partialWithoutReading, /Niepełne dane z kolektora/);
+    assert.match(partialWithoutReading, /w odebranej części danych/);
+
+    assert.doesNotMatch(await render({ hives: { FICT: { temp: 0 } } }), /Niepełne dane/);
+    assert.doesNotMatch(await render(null), /Niepełne dane/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
