@@ -428,8 +428,10 @@ function normalizeSampleTimestamp(value) {
 
 function formatSampleTimestamp(value) {
     const seconds = normalizeSampleTimestamp(value);
-    return seconds === null ? 'Brak znacznika czasu'
-        : new Date(seconds * 1000).toLocaleString('pl-PL');
+    if (seconds === null) return 'Brak znacznika czasu';
+    const display = new Date(seconds * 1000).toLocaleString('pl-PL');
+    return seconds > Date.now() / 1000
+        ? `${display} (znacznik z przyszłości)` : display;
 }
 
 function formatSensorReading(value, decimals) {

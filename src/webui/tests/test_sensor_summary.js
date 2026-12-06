@@ -795,6 +795,23 @@ tests.push(['summary discloses measurement coverage even when every hive record 
     assert.equal(elements.alertsCount.textContent, '--');
 }]);
 
+tests.push(['sensor table and details identify future record timestamps without changing readings', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const [seconds, future] of [[now + 3600, true], [now - 15, false], [null, false]]) {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0, online: true, last_seen: seconds } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext("renderSensorsTable(); viewHiveDetails('FICT');", sandbox);
+        for (const html of [elements.sensorsTable.innerHTML, detailsContent.innerHTML]) {
+            assert.match(html, /0[.]0/);
+            if (future) assert.match(html, /znacznik z przyszłości/);
+            else assert.doesNotMatch(html, /znacznik z przyszłości/);
+            if (seconds === null) assert.match(html, /Brak znacznika czasu/);
+        }
+        if (future) assert.match(detailsContent.innerHTML, /NIEPOTWIERDZONY/);
+        if (!future && seconds !== null) assert.match(detailsContent.innerHTML, /ONLINE/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
