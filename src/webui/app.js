@@ -924,6 +924,9 @@ function viewHiveDetails(hiveId) {
         const audio = audioReading(hive.audio_dominant_freq);
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
         const status = hiveConnectionStatus(hive);
+        const coverageNote = AppState.hiveSnapshotPartial === true
+            ? '<p class="form-group">Niepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.</p>'
+            : '';
         const sampleBadges = [
             [Number.isFinite(hive.temperature), 'temp', 'Temperatura'],
             [normalizePercentage(hive.humidity) !== null, 'hum', 'Wilgotność'],
@@ -942,6 +945,7 @@ function viewHiveDetails(hiveId) {
                     <h2>🐝 Szczegóły ula ${escapeHtml(hiveId)}</h2>
                     <button class="modal-close" onclick="closeModal('hiveDetailsModal')">&times;</button>
                 </div>
+                ${coverageNote}
                 <div class="metric-grid" style="margin-bottom: 1rem;">
                     <div class="metric-item">
                         <div class="metric-value">${formatSensorReading(hive.temperature, 1)}</div>
