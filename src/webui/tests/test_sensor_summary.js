@@ -294,10 +294,10 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
             card({ temperature: null, humidity: 101, weight: NaN });
             sandbox.lastAlert = null;
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
             card({ temperature: 0, humidity: 0, weight: 0 });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
         }
     } finally {
         elements.hiveDetailsModal = savedModal;
@@ -821,6 +821,31 @@ tests.push(['dashboard distinguishes observed, future and missing record timesta
     assert.match(future, /znacznik z przyszłości/);
     assert.match(future, /class="metric-value">0\.0</);
     assert.match(card({ timestamp: null }), /Brak znacznika czasu/);
+}]);
+
+tests.push(['details fallback retains the hive record time and connection status', async () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        elements.hiveDetailsModal = null;
+        const now = Math.floor(Date.now() / 1000);
+        const rows = [
+            [now - 15, 'ONLINE', null],
+            [now + 3600, 'NIEPOTWIERDZONY', 'znacznik z przyszłości'],
+            [null, 'NIEPOTWIERDZONY', 'Brak znacznika czasu'],
+        ];
+        for (const [last_seen, status, label] of rows) {
+            sandbox.apiFixture = { hives: { FICT: { temp: 0, last_seen, online: true } } };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            assert.ok(sandbox.lastAlert.includes('Status ula: ' + status));
+            assert.ok(sandbox.lastAlert.includes('Czas rekordu ula: '));
+            if (label) assert.ok(sandbox.lastAlert.includes(label));
+            else assert.doesNotMatch(sandbox.lastAlert, /znacznik z przyszłości|Brak znacznika czasu/);
+            assert.match(sandbox.lastAlert, /Temp=0[.]0 °C/);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
 }]);
 
 async function main() {
