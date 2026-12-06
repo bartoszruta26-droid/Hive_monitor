@@ -587,7 +587,12 @@ function renderSensorsTable() {
     });
 
     if (sensors.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666;">Brak rzeczywistych odczytów sensorów</td></tr>';
+        const message = AppState.hives.length > 0
+            ? 'Brak rzeczywistych odczytów sensorów'
+            : AppState.hiveSnapshotAvailable === true
+                ? 'Brak uli w kolektorze'
+                : 'Nie udało się odczytać danych z kolektora';
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
 

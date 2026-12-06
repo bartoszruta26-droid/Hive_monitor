@@ -572,6 +572,24 @@ tests.push(['dashboard explains confirmed empty collections separately from unav
     }
 }]);
 
+tests.push(['sensor table distinguishes unavailable snapshots from empty hives and missing readings', async () => {
+    sandbox.apiFixture = null;
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Nie udało się odczytać danych z kolektora/);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów/);
+
+    sandbox.apiFixture = { hives: {} };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Brak uli w kolektorze/);
+
+    sandbox.apiFixture = { hives: { FICT: { online: false } } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów sensorów/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
