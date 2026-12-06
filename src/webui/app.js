@@ -893,7 +893,13 @@ function initEffectorForm() {
 function viewHiveDetails(hiveId) {
     const hive = AppState.hives.find(h => h.hive_id === hiveId);
     if (!hive) {
-        alert(`Nie znaleziono ula ${hiveId}`);
+        if (AppState.hiveSnapshotAvailable !== true) {
+            alert(`Nie można sprawdzić ula ${hiveId}: dane z kolektora są niedostępne.`);
+        } else if (AppState.hiveSnapshotPartial === true) {
+            alert(`Nie odebrano danych ula ${hiveId}: odpowiedź kolektora jest niepełna.`);
+        } else {
+            alert(`Nie znaleziono ula ${hiveId}`);
+        }
         return;
     }
     
