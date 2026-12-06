@@ -1022,7 +1022,7 @@ function viewHiveDetails(hiveId) {
         const batteryText = battery === null ? '--' : `${battery}%`;
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
     }
 }
 
