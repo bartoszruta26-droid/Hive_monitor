@@ -387,7 +387,7 @@ function co2Reading(available, value) {
 
 function audioReading(value) {
     if (!Number.isFinite(value) || value <= 0) return null;
-    return `${value < 1 ? value : value.toFixed(0)} Hz`;
+    return `${value} Hz`;
 }
 
 function motionReading(value) {
