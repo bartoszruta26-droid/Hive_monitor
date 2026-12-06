@@ -957,7 +957,7 @@ function viewHiveDetails(hiveId) {
                     </span>
                 </div>
                 <div class="form-group">
-                    <label>Ostatni odczyt:</label>
+                    <label>Czas rekordu ula:</label>
                     <p>${formatSampleTimestamp(hive.timestamp)}</p>
                 </div>
                 <div class="form-group">

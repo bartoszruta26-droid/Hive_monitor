@@ -652,6 +652,24 @@ tests.push(['hive details distinguish missing from not received', async () => {
     assert.equal(await missing({ hives: { FICT: { temp: 0 } } }), 'Nie znaleziono ula UNLISTED');
 }]);
 
+tests.push(['sensor headers describe the value, hive status and hive record time in row order', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const section = html.split('<div id="sensors"', 2)[1].split('<tbody id="sensorsTable"', 1)[0];
+    const headers = [...section.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(([,label]) => label);
+    assert.deepEqual(headers, ['ID', 'Typ', 'Ul', 'Wartość', 'Status ula', 'Czas rekordu ula']);
+
+    sandbox.hivesFixture = [{ hive_id: 'TEST', temperature: 0, timestamp: null, is_online: false }];
+    vm.runInContext('AppState.hives = hivesFixture; AppState.hiveSnapshotPartial = false; renderSensorsTable()', sandbox);
+    const cells = [...elements.sensorsTable.innerHTML.matchAll(/<td>(.*?)<\/td>/g)].map(([,cell]) => cell);
+    assert.equal(cells.length, headers.length);
+    assert.equal(cells[3], '0.0 °C');
+    assert.match(cells[4], /OFFLINE/);
+    assert.equal(cells[5], 'Brak znacznika czasu');
+
+    vm.runInContext("viewHiveDetails('TEST')", sandbox);
+    assert.match(detailsContent.innerHTML, /Czas rekordu ula:<\/label>/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
