@@ -130,6 +130,7 @@ document.addEventListener('DOMContentLoaded', function() {
     loadDemoData(); // Czyści widok; dane demonstracyjne nie są ładowane automatycznie
     startAutoRefresh();
     checkCollectorConnection();
+    refreshAllData();
 });
 
 // ============================================================================
@@ -191,11 +192,9 @@ async function checkCollectorConnection() {
     const statusEl = document.getElementById('collectorStatus');
     const progressEl = document.getElementById('connectionProgress');
     
-    // Guard clause - sprawdź czy elementy istnieją
+    // Ten panel opisuje /health. Nagłówek opisuje niezależny odczyt danych uli.
     if (!statusEl || !progressEl) {
-        logMessage("warn", 'DOM elements not found for connection status - checking alternative elements');
-        // Spróbuj zaktualizować przynajmniej wskaźnik połączenia w headerze
-        updateConnectionStatus(false);
+        logMessage("warn", 'Brak elementów panelu stanu kolektora');
         return false;
     }
     
@@ -216,9 +215,7 @@ async function checkCollectorConnection() {
         if (collectorConnected) {
             statusEl.textContent = '✅ Połączono z kolektorem';
             statusEl.style.color = '#28a745';
-            AppState.isConnected = true;
             progressEl.style.width = '100%';
-            updateConnectionStatus(true);
             return true;
         }
 
@@ -234,9 +231,7 @@ async function checkCollectorConnection() {
     // Brak połączenia nie uruchamia automatycznie danych demonstracyjnych.
     statusEl.textContent = `⚠️ ${failureLabel}`;
     statusEl.style.color = '#fd7e14';
-    AppState.isConnected = false;
     progressEl.style.width = '30%';
-    updateConnectionStatus(false);
     return false;
 }
 
@@ -250,10 +245,10 @@ function updateConnectionStatus(connected) {
     indicator.classList.toggle('disconnected', !connected);
     if (connected) {
         indicator.style.backgroundColor = '';
-        statusText.textContent = 'Połączono z APIARY_COLLECTOR';
+        statusText.textContent = 'Odebrano dane uli';
     } else {
         indicator.style.backgroundColor = '';
-        statusText.textContent = 'Brak połączenia — dane niedostępne';
+        statusText.textContent = 'Dane uli niedostępne';
     }
 }
 

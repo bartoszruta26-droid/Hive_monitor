@@ -930,6 +930,7 @@ tests.push(['text details distinguish audio frequency and swarm estimate when ei
 
 tests.push(['connection panel preserves the observed reason when the collector is unavailable', async () => {
     const originalFetch = sandbox.fetch;
+    const previousDataStatus = vm.runInContext('AppState.isConnected', sandbox);
     elements.collectorStatus = { style: {} };
     elements.connectionProgress = { style: {} };
     const fixtures = [
@@ -946,13 +947,65 @@ tests.push(['connection panel preserves the observed reason when the collector i
             sandbox.fetch = fetch;
             assert.equal(await vm.runInContext('checkCollectorConnection()', sandbox), false);
             assert.ok(elements.collectorStatus.textContent.includes(expected));
-            assert.equal(vm.runInContext('AppState.isConnected', sandbox), false);
+            assert.equal(vm.runInContext('AppState.isConnected', sandbox), previousDataStatus);
             assert.equal(elements.connectionProgress.style.width, '30%');
         }
     } finally {
         sandbox.fetch = originalFetch;
         delete elements.collectorStatus;
         delete elements.connectionProgress;
+    }
+}]);
+
+tests.push(['late health response does not misreport a successful hive snapshot', async () => {
+    const originalFetch = sandbox.fetch;
+    elements.collectorStatus = { style: {} };
+    elements.connectionProgress = { style: {} };
+    elements.connectionStatus = { style: {}, classList: { toggle() {} } };
+    elements.statusText = {};
+    let releaseHealth;
+    const health = new Promise(resolve => { releaseHealth = resolve; });
+    try {
+        sandbox.fetch = url => url.includes('endpoint=health')
+            ? health : Promise.resolve({ ok: true, json: async () => [] });
+        const pending = vm.runInContext('checkCollectorConnection()', sandbox);
+        await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(vm.runInContext('AppState.hiveSnapshotAvailable', sandbox), true);
+        const snapshotLabel = elements.statusText.textContent;
+        releaseHealth({ ok: true, json: async () => ({ collector: 'disconnected' }) });
+        await pending;
+        assert.match(elements.collectorStatus.textContent, /kolektor jest odłączony/);
+        assert.equal(elements.statusText.textContent, snapshotLabel);
+        assert.equal(vm.runInContext('AppState.isConnected', sandbox), true);
+    } finally {
+        sandbox.fetch = originalFetch;
+        for (const id of ['collectorStatus', 'connectionProgress', 'connectionStatus', 'statusText']) {
+            delete elements[id];
+        }
+    }
+}]);
+
+tests.push(['successful health response does not hide a failure to load hive data', async () => {
+    const originalFetch = sandbox.fetch;
+    elements.collectorStatus = { style: {} };
+    elements.connectionProgress = { style: {} };
+    elements.connectionStatus = { style: {}, classList: { toggle() {} } };
+    elements.statusText = {};
+    try {
+        sandbox.fetch = async url => url.includes('endpoint=health')
+            ? { ok: true, json: async () => ({ collector: 'connected', mode: 'live' }) }
+            : { ok: false, status: 503, statusText: 'Unavailable' };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        const snapshotLabel = elements.statusText.textContent;
+        assert.equal(await vm.runInContext('checkCollectorConnection()', sandbox), true);
+        assert.match(elements.collectorStatus.textContent, /Połączono z kolektorem/);
+        assert.equal(elements.statusText.textContent, snapshotLabel);
+        assert.equal(vm.runInContext('AppState.hiveSnapshotAvailable', sandbox), false);
+    } finally {
+        sandbox.fetch = originalFetch;
+        for (const id of ['collectorStatus', 'connectionProgress', 'connectionStatus', 'statusText']) {
+            delete elements[id];
+        }
     }
 }]);
 
