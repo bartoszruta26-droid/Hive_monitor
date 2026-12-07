@@ -809,41 +809,41 @@ function saveLocalPreferences() {
         logMessage('error', 'Nie udało się zapisać ustawień lokalnych', error.message);
     }
 }
+let refreshTimer = null;
+let countdownInterval = null;
+let nextRefreshAt = null;
+
 function startAutoRefresh() {
+    stopAutoRefresh();
+    const interval = CONFIG.refreshInterval;
+    nextRefreshAt = performance.now() + interval;
+    renderRefreshCountdown();
     refreshTimer = setInterval(() => {
+        nextRefreshAt = performance.now() + interval;
+        renderRefreshCountdown();
         try {
             refreshAllData();
         } catch (error) {
             logMessage("error", "Błąd podczas automatycznego odświeżania", error.message);
         }
-    }, CONFIG.refreshInterval);
-    
-    startCountdown();
+    }, interval);
+    countdownInterval = setInterval(renderRefreshCountdown, 1000);
 }
 
 function stopAutoRefresh() {
-    if (refreshTimer) clearInterval(refreshTimer);
-    if (countdownInterval) clearInterval(countdownInterval);
+    if (refreshTimer !== null) clearInterval(refreshTimer);
+    if (countdownInterval !== null) clearInterval(countdownInterval);
+    refreshTimer = null;
+    countdownInterval = null;
+    nextRefreshAt = null;
 }
 
-function startCountdown() {
-    let seconds = CONFIG.refreshInterval / 1000;
-    
-    countdownInterval = setInterval(() => {
-        try {
-            seconds--;
-            const timerElement = document.getElementById('refreshTimer');
-            if (timerElement) {
-                timerElement.textContent = `Odświeżanie za: ${seconds}s`;
-            }
-            
-            if (seconds <= 0) {
-                seconds = CONFIG.refreshInterval / 1000;
-            }
-        } catch (error) {
-            logMessage("error", "Błąd w odliczaniu", error.message);
-        }
-    }, 1000);
+function renderRefreshCountdown() {
+    if (nextRefreshAt === null) return;
+    const label = document.getElementById('refreshTimer');
+    if (!label) return;
+    const remaining = Math.max(0, Math.ceil((nextRefreshAt - performance.now()) / 1000));
+    label.textContent = `Odświeżanie za: ${remaining}s`;
 }
 
 async function refreshAllData() {
