@@ -434,8 +434,10 @@ function formatSampleTimestamp(value) {
     const seconds = normalizeSampleTimestamp(value);
     if (seconds === null) return 'Brak znacznika czasu';
     const display = new Date(seconds * 1000).toLocaleString('pl-PL');
-    return seconds > Date.now() / 1000
-        ? `${display} (znacznik z przyszłości)` : display;
+    const ageSeconds = Date.now() / 1000 - seconds;
+    if (ageSeconds < 0) return `${display} (znacznik z przyszłości)`;
+    if (ageSeconds > CONFIG.hiveFreshnessSeconds) return `${display} (starszy odczyt)`;
+    return display;
 }
 
 function formatSensorReading(value, decimals) {
