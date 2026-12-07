@@ -294,10 +294,10 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
             card({ temperature: null, humidity: 101, weight: NaN });
             sandbox.lastAlert = null;
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nIndeks VOC: --\nRuch: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nIndeks VOC: --\nRuch: --\nCzęstotliwość dźwięku: --\nSzacunek rojenia: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
             card({ temperature: 0, humidity: 0, weight: 0 });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nIndeks VOC: --\nRuch: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nIndeks VOC: --\nRuch: --\nCzęstotliwość dźwięku: --\nSzacunek rojenia: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
         }
     } finally {
         elements.hiveDetailsModal = savedModal;
@@ -896,6 +896,32 @@ tests.push(['text details preserve reported VOC index without presenting it as C
             vm.runInContext("viewHiveDetails('FICT')", sandbox);
             assert.ok(sandbox.lastAlert.split('\n').includes('Indeks VOC: ' + expected));
             assert.doesNotMatch(sandbox.lastAlert, /ppm|CO₂|eCO2/);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
+}]);
+
+tests.push(['text details distinguish audio frequency and swarm estimate when either sample is missing', async () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        for (const [freq, swarm_prob, frequency, swarm] of [
+            [25.75, 0, '25.75 Hz', '0.0%'],
+            [null, 0.125, '--', '12.5%'],
+            [0.25, null, '0.25 Hz', '--'],
+            [0, 1.5, '--', '--'],
+        ]) {
+            sandbox.apiFixture = { hives: { FICT: { audio: { freq, swarm_prob } } } };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            elements.hiveDetailsModal = modal;
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            if (frequency !== '--') assert.ok(detailsContent.innerHTML.includes('Audio: ' + frequency + '<'));
+            if (swarm !== '--') assert.ok(detailsContent.innerHTML.includes('Rojenie: ' + swarm + '<'));
+            elements.hiveDetailsModal = null;
+            vm.runInContext("viewHiveDetails('FICT')", sandbox);
+            const lines = sandbox.lastAlert.split('\n');
+            assert.ok(lines.includes('Częstotliwość dźwięku: ' + frequency));
+            assert.ok(lines.includes('Szacunek rojenia: ' + swarm));
         }
     } finally {
         elements.hiveDetailsModal = modal;
