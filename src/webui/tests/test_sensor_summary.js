@@ -1321,6 +1321,23 @@ tests.push(['sensor table waits for the first collector result before showing an
     assert.match(elements.sensorsTable.innerHTML, /Brak uli w kolektorze/);
 }]);
 
+
+tests.push(['dashboard distinguishes initial waiting from a failed first read', async () => {
+    vm.runInContext('loadDemoData(); renderDashboard();', sandbox);
+    assert.match(elements.hiveCards.innerHTML, /Oczekiwanie na dane kolektora/);
+    assert.doesNotMatch(elements.hiveCards.innerHTML, /Sprawdź połączenie/);
+    assert.equal(elements.summaryCoverage.textContent, 'Oczekiwanie na dane kolektora.');
+    sandbox.apiFixture = null;
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.match(elements.hiveCards.innerHTML, /Sprawdź połączenie/);
+    assert.equal(elements.summaryCoverage.textContent, 'Nie odebrano danych do podsumowania.');
+    sandbox.apiFixture = { hives: {} };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderDashboard()', sandbox);
+    assert.match(elements.hiveCards.innerHTML, /Brak uli w kolektorze/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

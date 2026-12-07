@@ -470,10 +470,13 @@ function renderDashboard() {
     
     if (!AppState.hives || AppState.hives.length === 0) {
         const confirmedEmpty = AppState.hiveSnapshotAvailable === true;
-        const title = confirmedEmpty ? 'Brak uli w kolektorze' : 'Brak danych z uli';
+        const failed = AppState.hiveSnapshotReadFailed === true;
+        const title = confirmedEmpty ? 'Brak uli w kolektorze'
+            : failed ? 'Brak danych z uli' : 'Oczekiwanie na dane kolektora';
         const hint = confirmedEmpty
             ? 'Kolektor odpowiada, ale nie ma na liście żadnego ula.'
-            : 'Sprawdź połączenie z kolektorem i spróbuj odświeżyć dane.';
+            : failed ? 'Sprawdź połączenie z kolektorem i spróbuj odświeżyć dane.'
+                : 'Nie zakończono jeszcze pierwszego odczytu.';
         hiveCardsContainer.innerHTML = `
             <div class="card" style="grid-column: 1/-1; text-align: center; padding: 3rem;">
                 <h3 style="color: #666;">${title}</h3>
@@ -614,7 +617,8 @@ function updateSummaryMetrics() {
     const staleTemperatures = staleRecords.map(hive => hive.temperature).filter(Number.isFinite);
     const staleTempCount = staleTemperatures.length;
     const staleTempAlertCount = staleTemperatures.filter(exceedsAlertThreshold).length;
-    const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
+    const coverageMessage = !hasSnapshot ? (AppState.hiveSnapshotReadFailed
+        ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
         unconfirmedSummaryTimeCount ? `Odczyty bez wiarygodnego czasu w podsumowaniu (liczba uli): ${unconfirmedSummaryTimeCount}.` : '',
