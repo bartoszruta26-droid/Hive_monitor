@@ -589,11 +589,12 @@ function updateSummaryMetrics() {
     const temperatures = readings('temperature');
     const humidities = readings('humidity').filter(value => normalizePercentage(value) !== null);
     const weights = readings('weight');
+    const hasSummaryReadings = temperatures.length + humidities.length + weights.length > 0;
     const sampleCoverage = [
         ['temperatura (średnia i alerty)', temperatures.length],
         ['wilgotność', humidities.length],
         ['waga', weights.length],
-    ].filter(([, count]) => count > 0 && count < hives.length)
+    ].filter(([, count]) => hasSummaryReadings && count < hives.length)
         .map(([label, count]) => `${label}: ${count}/${hives.length}`);
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
@@ -625,7 +626,7 @@ function updateSummaryMetrics() {
         ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
-        hives.length > 0 && !temperatures.length && !humidities.length && !weights.length
+        hives.length > 0 && !hasSummaryReadings
             ? 'Brak pomiarów temperatury, wilgotności i wagi w odebranych rekordach.' : '',
         unconfirmedSummaryTimeCount ? `Odczyty bez wiarygodnego czasu w podsumowaniu (liczba uli): ${unconfirmedSummaryTimeCount}.` : '',
         staleSummaryCount ? `Starsze odczyty w podsumowaniu (liczba uli): ${staleSummaryCount}.` : '',
