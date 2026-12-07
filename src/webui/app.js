@@ -129,7 +129,6 @@ document.addEventListener('DOMContentLoaded', function() {
     initModals(); // Inicjalizacja modali i formularzy
     loadDemoData(); // Czyści widok; dane demonstracyjne nie są ładowane automatycznie
     startAutoRefresh();
-    checkCollectorConnection();
     refreshAllData();
 });
 
@@ -849,6 +848,9 @@ function startCountdown() {
 async function refreshAllData() {
     if (AppState.isRefreshing) return;
     AppState.isRefreshing = true;
+    const health = checkCollectorConnection().catch(error => {
+        logMessage("warn", "Błąd odświeżania stanu kolektora", error.message);
+    });
     try {
         // Ponawiaj próbę także po utracie łączności — bez danych demonstracyjnych.
         await fetchHiveData();
@@ -858,6 +860,8 @@ async function refreshAllData() {
     } catch (error) {
         logMessage("error", "Błąd odświeżania danych", error.message);
     } finally {
+        // Nie opóźniaj wyświetlenia uli, ale unikaj nakładających się odczytów.
+        await health;
         AppState.isRefreshing = false;
         AppState.lastRefresh = new Date();
     }

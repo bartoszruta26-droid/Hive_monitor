@@ -1048,6 +1048,46 @@ tests.push(['read-only dashboard starts polling and loads a real snapshot withou
     assert.match(nodes.hiveCards.innerHTML, /FICT/);
 }]);
 
+tests.push(['next refresh updates collector recovery without delaying the hive snapshot', async () => {
+    const originalFetch = sandbox.fetch;
+    elements.collectorStatus = { style: {} };
+    elements.connectionProgress = { style: {} };
+    elements.connectionStatus = { style: {}, classList: { toggle() {} } };
+    elements.statusText = {};
+    let healthCalls = 0, snapshotCalls = 0, release;
+    const pendingHealth = new Promise(resolve => { release = resolve; });
+    const good = value => ({ ok: true, json: async () => value });
+    try {
+        sandbox.fetch = async url => {
+            if (url.includes('endpoint=health')) {
+                return ++healthCalls === 1 ? good({ collector: 'disconnected' }) : pendingHealth;
+            }
+            snapshotCalls++;
+            return good([{ hive_id: 'FICT', temperature: 24 }]);
+        };
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(healthCalls, 1);
+        assert.match(elements.collectorStatus.textContent, /kolektor jest odłączony/);
+        const refresh = vm.runInContext('refreshAllData()', sandbox);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.match(elements.statusText.textContent, /Odebrano dane uli/);
+        assert.equal(snapshotCalls, 2);
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(healthCalls, 2);
+        assert.equal(snapshotCalls, 2);
+        release(good({ collector: 'connected', mode: 'live' }));
+        await refresh;
+        assert.match(elements.collectorStatus.textContent, /Połączono z kolektorem/);
+        assert.equal(vm.runInContext('AppState.isRefreshing', sandbox), false);
+    } finally {
+        release(good({ collector: 'disconnected' }));
+        sandbox.fetch = originalFetch;
+        for (const id of ['collectorStatus', 'connectionProgress', 'connectionStatus', 'statusText']) {
+            delete elements[id];
+        }
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
