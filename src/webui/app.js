@@ -1023,7 +1023,7 @@ function viewHiveDetails(hiveId) {
         const vocText = Number.isFinite(hive.voc_idx) ? String(hive.voc_idx) : '--';
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nCzęstotliwość dźwięku: ${audioReading(hive.audio_dominant_freq) ?? '--'}\nSzacunek rojenia: ${swarmReading(hive.swarm_probability) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
     }
 }
 
