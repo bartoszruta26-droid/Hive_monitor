@@ -1198,6 +1198,20 @@ tests.push(['summary discloses old samples without dropping their last known val
     assert.doesNotMatch(elements.summaryCoverage.textContent, /Starsze odczyty/);
 }]);
 
+
+tests.push(['old record timestamps are labelled for the specific hive across views', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const [last_seen, expected] of [[now - 120, true], [now - 10, false]]) {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0, online: true, last_seen } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext("renderDashboard(); renderSensorsTable(); viewHiveDetails('FICT');", sandbox);
+        for (const html of [elements.hiveCards.innerHTML, elements.sensorsTable.innerHTML, detailsContent.innerHTML]) {
+            assert.match(html, /0[.]0/);
+            assert.equal(html.includes('(starszy odczyt)'), expected);
+        }
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
