@@ -253,7 +253,11 @@ function updateConnectionStatus(connected) {
     indicator.classList.toggle('disconnected', !connected);
     if (connected) {
         indicator.style.backgroundColor = '';
-        statusText.textContent = 'Odebrano dane uli';
+        statusText.textContent = AppState.hives.length === 0
+            ? 'Kolektor odpowiada: brak uli na liście'
+            : AppState.hiveSnapshotPartial
+                ? 'Odebrano niepełne dane uli'
+                : 'Odebrano dane uli';
     } else {
         indicator.style.backgroundColor = '';
         statusText.textContent = 'Dane uli niedostępne';
