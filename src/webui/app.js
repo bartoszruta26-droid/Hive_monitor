@@ -60,7 +60,7 @@ const AppState = {
         alertThreshold: 35
     },
     isConnected: false,
-    lastRefresh: null,
+    lastHiveSnapshotReadAt: null,
     isLoading: true,
     isRefreshing: false, // Blokada race condition przy odświeżaniu
     retryCount: 0
@@ -235,6 +235,13 @@ async function checkCollectorConnection() {
 }
 
 function updateConnectionStatus(connected) {
+    const readTime = document.getElementById('hiveSnapshotReadTime');
+    if (readTime) {
+        const last = AppState.lastHiveSnapshotReadAt;
+        readTime.textContent = last === null
+            ? 'Nie odebrano jeszcze odpowiedzi z listą uli'
+            : `Ostatnia odebrana odpowiedź z listą uli: ${last.toLocaleString('pl-PL')}`;
+    }
     const indicator = document.getElementById('connectionStatus');
     const statusText = document.getElementById('statusText');
     
@@ -367,7 +374,7 @@ async function fetchHiveData() {
         AppState.hiveSnapshotAvailable = true;
         AppState.hiveSnapshotPartial = validRows.length !== rows.length;
         AppState.isConnected = true;
-        AppState.lastRefresh = new Date();
+        AppState.lastHiveSnapshotReadAt = new Date();
         updateConnectionStatus(true);
         return AppState.hives;
     } catch (error) {
@@ -864,7 +871,6 @@ async function refreshAllData() {
         // Nie opóźniaj wyświetlenia uli, ale unikaj nakładających się odczytów.
         await health;
         AppState.isRefreshing = false;
-        AppState.lastRefresh = new Date();
     }
 }
 // ============================================================================

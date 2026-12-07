@@ -1144,6 +1144,36 @@ tests.push(['countdown follows elapsed time when display ticks are delayed', () 
     assert.equal(intervals.size, 0);
 }]);
 
+tests.push(['header keeps the last successful hive-list read after a failed poll', async () => {
+    const original = sandbox.fetch;
+    const label = { textContent: '' };
+    elements.hiveSnapshotReadTime = label;
+    elements.statusText = {};
+    elements.connectionStatus = { style: {}, classList: { toggle() {} } };
+    try {
+        vm.runInContext('AppState.lastHiveSnapshotReadAt = null; updateConnectionStatus(false)', sandbox);
+        assert.match(label.textContent, /Nie odebrano jeszcze odpowiedzi/);
+        sandbox.fetch = async () => ({ ok: true, json: async () => [] });
+        await vm.runInContext('fetchHiveData()', sandbox);
+        const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+        assert.match(html, /id="hiveSnapshotReadTime"/);
+        const first = label.textContent;
+        const readAt = vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox);
+        assert.match(first, /Ostatnia odebrana odpowiedź z listą uli:/);
+        assert.match(elements.statusText.textContent, /Odebrano dane uli/);
+        sandbox.fetch = async () => ({ ok: false, status: 503, statusText: 'synthetic' });
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.match(elements.statusText.textContent, /Dane uli niedostępne/);
+        assert.equal(label.textContent, first);
+        assert.equal(vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox), readAt);
+    } finally {
+        sandbox.fetch = original;
+        delete elements.hiveSnapshotReadTime;
+        delete elements.statusText;
+        delete elements.connectionStatus;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
