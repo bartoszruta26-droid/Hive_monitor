@@ -54,6 +54,7 @@
             opacity: 0.9;
             margin-left: auto;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 8px;
         }
@@ -548,6 +549,7 @@
         <div class="status">
             <div class="status-indicator" id="connectionStatus"></div>
             <span id="statusText" role="status" aria-live="polite">Sprawdzanie połączenia…</span>
+            <span id="hiveSnapshotReadTime">Nie odebrano jeszcze odpowiedzi z listą uli</span>
             <span class="refresh-timer" id="refreshTimer">Odświeżanie za: 10s</span>
         </div>
     </header>
