@@ -1021,7 +1021,7 @@ tests.push(['read-only dashboard starts polling and loads a real snapshot withou
         connectionProgress: { style: {} }, hiveCards: { innerHTML: '' },
     };
     const scope = vm.createContext({
-        console, AbortSignal,
+        console, AbortSignal, performance,
         localStorage: { getItem() { return null; } },
         setInterval(fn, delay) { intervals.push([fn, delay]); return intervals.length; },
         fetch: async url => {
@@ -1107,6 +1107,41 @@ tests.push(['keyed snapshots normalize hive identity and exclude ambiguous dupli
     } finally {
         sandbox.fetch = fetch;
     }
+}]);
+
+tests.push(['countdown follows elapsed time when display ticks are delayed', () => {
+    let now = 1000, sequence = 0;
+    const intervals = new Map(), label = { textContent: '' };
+    const scope = vm.createContext({
+        console,
+        performance: { now: () => now },
+        document: {
+            addEventListener() {},
+            getElementById(id) { return id === 'refreshTimer' ? label : null; },
+        },
+        setInterval(fn, delay) {
+            const id = ++sequence;
+            intervals.set(id, { fn, delay });
+            return id;
+        },
+        clearInterval(id) { intervals.delete(id); },
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), scope);
+    vm.runInContext('let refreshCalls = 0; refreshAllData = () => { refreshCalls++; }; startAutoRefresh()', scope);
+    const tick = [...intervals.values()].find(entry => entry.delay === 1000).fn;
+    const refresh = [...intervals.values()].find(entry => entry.delay === 10000).fn;
+    now = 9100;
+    tick();
+    assert.equal(label.textContent, 'Odświeżanie za: 2s');
+    now = 12100;
+    tick();
+    assert.equal(label.textContent, 'Odświeżanie za: 0s');
+    assert.equal(vm.runInContext('refreshCalls', scope), 0);
+    refresh();
+    assert.equal(vm.runInContext('refreshCalls', scope), 1);
+    assert.equal(label.textContent, 'Odświeżanie za: 10s');
+    vm.runInContext('stopAutoRefresh()', scope);
+    assert.equal(intervals.size, 0);
 }]);
 
 async function main() {
