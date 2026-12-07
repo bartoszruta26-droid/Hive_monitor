@@ -1251,6 +1251,28 @@ tests.push(['summary does not claim zero before the first collector response', a
     assert.doesNotMatch(elements.summaryCoverage.textContent, /Oczekiwanie/);
 }]);
 
+tests.push(['alert summary labels temperature inputs without a reliable sample time', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = { hives: {
+        TEMP: { temp: 40, online: false },
+        HUM_ONLY: { hum: 45, online: true, last_seen: now + 60 },
+        FRESH: { temp: 20, online: true, last_seen: now - 10 },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.match(elements.summaryCoverage.textContent, /Alerty uwzględniają temperatury bez wiarygodnego czasu .*: 1[.]/);
+    assert.match(elements.summaryCoverage.textContent, /Odczyty bez wiarygodnego czasu w podsumowaniu .*: 2[.]/);
+    assert.equal(elements.alertsCount.textContent, 1);
+    sandbox.apiFixture = { hives: {
+        HUM_ONLY: { hum: 45, online: true, last_seen: now + 60 },
+        FRESH: { temp: 0, online: true, last_seen: now - 10 },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /Alerty uwzględniają temperatury bez wiarygodnego czasu/);
+    assert.equal(elements.alertsCount.textContent, 0);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
