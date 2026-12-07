@@ -608,7 +608,9 @@ function updateSummaryMetrics() {
         .map(hive => hive.temperature).filter(Number.isFinite);
     const unconfirmedTempTimeCount = unconfirmedTemperatureReadings.length;
     const unconfirmedTempAlertCount = unconfirmedTemperatureReadings.filter(exceedsAlertThreshold).length;
-    const staleTempCount = staleRecords.filter(hive => Number.isFinite(hive.temperature)).length;
+    const staleTemperatures = staleRecords.map(hive => hive.temperature).filter(Number.isFinite);
+    const staleTempCount = staleTemperatures.length;
+    const staleTempAlertCount = staleTemperatures.filter(exceedsAlertThreshold).length;
     const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
@@ -617,6 +619,7 @@ function updateSummaryMetrics() {
         unconfirmedTempTimeCount ? `Alerty uwzględniają temperatury bez wiarygodnego czasu (liczba uli): ${unconfirmedTempTimeCount}.` : '',
         unconfirmedTempTimeCount ? `Z tych temperatur próg przekracza: ${unconfirmedTempAlertCount} z ${unconfirmedTempTimeCount}.` : '',
         staleTempCount ? `Alerty uwzględniają także starsze odczyty temperatury (liczba uli): ${staleTempCount}.` : '',
+        staleTempCount ? `Wśród starszych temperatur próg przekracza: ${staleTempAlertCount} z ${staleTempCount}.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {

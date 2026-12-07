@@ -1287,6 +1287,25 @@ tests.push(['uncertain temperature inputs are distinguished from triggered alert
     assert.equal(elements.alertsCount.textContent, 2);
 }]);
 
+
+tests.push(['older alert inputs distinguish values that exceed or equal the threshold', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = { hives: {
+        OLD_HIGH: { temp: 43, online: false, last_seen: now - 120 },
+        OLD_AT_LIMIT: { temp: 35, online: false, last_seen: now - 130 },
+        OLD_WEIGHT: { weight: 5, online: false, last_seen: now - 140 },
+        NEW_HIGH: { temp: 43, online: true, last_seen: now - 10 },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.match(elements.summaryCoverage.textContent, /Wśród starszych temperatur próg przekracza: 1 z 2\./);
+    assert.equal(elements.alertsCount.textContent, 2);
+    sandbox.apiFixture = { hives: { FRESH: { temp: 20, online: true, last_seen: now - 5 } } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /Wśród starszych temperatur/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
