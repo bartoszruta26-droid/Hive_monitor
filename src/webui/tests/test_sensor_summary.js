@@ -761,7 +761,7 @@ tests.push(['summary distinguishes zero verified online from an unconfirmed conn
     assert.match(elements.summaryCoverage.textContent, /Ule bez potwierdzonego statusu: 1/);
     await refresh({ hives: { FICT: { temp: 0, online: false, last_seen: Math.floor(Date.now() / 1000) - 10 } } });
     assert.equal(elements.onlineHives.textContent, 0);
-    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.match(elements.summaryCoverage.textContent, /wilgotność: 0\/1; waga: 0\/1/);
 }]);
 
 tests.push(['summary discloses measurement coverage even when every hive record arrived', async () => {
@@ -1373,6 +1373,20 @@ tests.push(['summary explains why records without aggregate measurements show bl
     assert.doesNotMatch(elements.summaryCoverage.textContent, /Brak pomiarów temperatury, wilgotności i wagi/);
     assert.equal(elements.avgTemp.textContent, '0.0');
     assert.equal(elements.alertsCount.textContent, 0);
+}]);
+
+tests.push(['summary discloses a measurement family absent from every received hive', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = { hives: {
+        ZERO: { temp: 0, weight: 2, online: false, last_seen: now - 5 },
+        OTHER: { temp: 0, weight: 3, online: false, last_seen: now - 5 },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.match(elements.summaryCoverage.textContent, /wilgotność: 0\/2/);
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /temperatura.*0\/2/);
+    assert.equal(elements.avgTemp.textContent, '0.0');
+    assert.equal(elements.avgHumidity.textContent, '--');
 }]);
 
 async function main() {
