@@ -597,17 +597,21 @@ function updateSummaryMetrics() {
         Number.isFinite(hive.temperature) || normalizePercentage(hive.humidity) !== null ||
         Number.isFinite(hive.weight);
     const staleSummaryCount = staleRecords.filter(contributesToSummary).length;
-    const unconfirmedSummaryTimeCount = hives.filter(hive => {
+    const recordsWithUnconfirmedTime = hives.filter(hive => {
         if (!contributesToSummary(hive)) return false;
         const sampleTime = normalizeSampleTimestamp(hive.timestamp);
         return sampleTime === null || sampleTime > observedAt;
-    }).length;
+    });
+    const unconfirmedSummaryTimeCount = recordsWithUnconfirmedTime.length;
+    const unconfirmedTempTimeCount = recordsWithUnconfirmedTime
+        .filter(hive => Number.isFinite(hive.temperature)).length;
     const staleTempCount = staleRecords.filter(hive => Number.isFinite(hive.temperature)).length;
     const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
         unconfirmedSummaryTimeCount ? `Odczyty bez wiarygodnego czasu w podsumowaniu (liczba uli): ${unconfirmedSummaryTimeCount}.` : '',
         staleSummaryCount ? `Starsze odczyty w podsumowaniu (liczba uli): ${staleSummaryCount}.` : '',
+        unconfirmedTempTimeCount ? `Alerty uwzględniają temperatury bez wiarygodnego czasu (liczba uli): ${unconfirmedTempTimeCount}.` : '',
         staleTempCount ? `Alerty uwzględniają także starsze odczyty temperatury (liczba uli): ${staleTempCount}.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
