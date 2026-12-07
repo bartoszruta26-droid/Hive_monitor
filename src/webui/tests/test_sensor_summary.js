@@ -1235,6 +1235,22 @@ tests.push(['summary distinguishes unknown sample times from old records', async
     assert.equal(elements.avgTemp.textContent, '0.0');
 }]);
 
+tests.push(['summary does not claim zero before the first collector response', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    for (const id of ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
+        'totalWeight', 'alertsCount']) {
+        assert.match(html, new RegExp('id="' + id + '">--</div>'));
+    }
+    assert.match(html, /id="summaryCoverage" role="status">Oczekiwanie na dane kolektora/);
+    sandbox.apiFixture = { hives: {} };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.equal(elements.totalHives.textContent, 0);
+    assert.equal(elements.onlineHives.textContent, 0);
+    assert.equal(elements.alertsCount.textContent, '--');
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /Oczekiwanie/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
