@@ -294,18 +294,19 @@ async function fetchHiveData() {
             const legacy = normalizeId(row.id);
             if (canonical === null && legacy === null) return [];
             return [{ ...row, hive_id: canonical ?? `UL-${legacy}` }];
-        }) : rows.filter(([id, row]) => id.trim() && isHiveRecord(row));
-        // Details are keyed by hive_id. When normalized identifiers collide there is
-        // no reliable way to attribute either legacy record to that hive.
+        }) : rows.flatMap(([id, row]) => {
+            const canonical = normalizeId(id);
+            return canonical !== null && isHiveRecord(row) ? [[canonical, row]] : [];
+        });
+        // Both payload shapes share the same identity rules for details and summaries.
+        const rowId = row => arraySource ? row.hive_id : row[0];
         const idCounts = new Map();
-        if (arraySource) {
-            for (const { hive_id } of candidateRows) {
-                idCounts.set(hive_id, (idCounts.get(hive_id) ?? 0) + 1);
-            }
+        for (const row of candidateRows) {
+            const id = rowId(row);
+            idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
         }
-        const validRows = arraySource
-            ? candidateRows.filter(row => idCounts.get(row.hive_id) === 1)
-            : candidateRows;
+        // No reliable attribution exists when multiple rows share a normalized ID.
+        const validRows = candidateRows.filter(row => idCounts.get(rowId(row)) === 1);
         if (rows.length && !validRows.length) {
             throw new Error('Nieprawidłowa odpowiedź kolektora: brak poprawnych rekordów uli');
         }
