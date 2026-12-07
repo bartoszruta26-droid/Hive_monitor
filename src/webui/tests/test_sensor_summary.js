@@ -928,6 +928,34 @@ tests.push(['text details distinguish audio frequency and swarm estimate when ei
     }
 }]);
 
+tests.push(['connection panel preserves the observed reason when the collector is unavailable', async () => {
+    const originalFetch = sandbox.fetch;
+    elements.collectorStatus = { style: {} };
+    elements.connectionProgress = { style: {} };
+    const fixtures = [
+        [async () => ({ ok: true, json: async () => ({ collector: 'disconnected' }) }),
+         'API działa, kolektor jest odłączony'],
+        [async () => ({ ok: false, status: 503, json: async () => ({ collector: 'disconnected' }) }),
+         'Usługa API jest niedostępna'],
+        [async () => ({ ok: true, json: async () => ({ collector: 'connected', mode: 'demo' }) }),
+         'API odpowiada, połączenie z kolektorem niepotwierdzone'],
+        [async () => { throw new Error('test offline'); }, 'Brak połączenia z kolektorem'],
+    ];
+    try {
+        for (const [fetch, expected] of fixtures) {
+            sandbox.fetch = fetch;
+            assert.equal(await vm.runInContext('checkCollectorConnection()', sandbox), false);
+            assert.ok(elements.collectorStatus.textContent.includes(expected));
+            assert.equal(vm.runInContext('AppState.isConnected', sandbox), false);
+            assert.equal(elements.connectionProgress.style.width, '30%');
+        }
+    } finally {
+        sandbox.fetch = originalFetch;
+        delete elements.collectorStatus;
+        delete elements.connectionProgress;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

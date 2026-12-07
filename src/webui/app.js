@@ -199,6 +199,7 @@ async function checkCollectorConnection() {
         return false;
     }
     
+    let failureLabel = 'Brak połączenia z kolektorem';
     try {
         progressEl.style.width = '50%';
         
@@ -208,9 +209,9 @@ async function checkCollectorConnection() {
             signal: AbortSignal.timeout(5000)
         });
         
-        const data = await response.json();
-        const collectorConnected = response.ok &&
-            data && data.collector === 'connected' && data.mode === 'live';
+        if (!response.ok) failureLabel = 'Usługa API jest niedostępna';
+        const data = response.ok ? await response.json() : null;
+        const collectorConnected = data && data.collector === 'connected' && data.mode === 'live';
 
         if (collectorConnected) {
             statusEl.textContent = '✅ Połączono z kolektorem';
@@ -221,17 +222,17 @@ async function checkCollectorConnection() {
             return true;
         }
 
-        const collectorUnavailable = data && data.collector === 'disconnected';
-        statusEl.textContent = collectorUnavailable
-            ? '⚠️ API działa, kolektor jest odłączony'
-            : '⚠️ Usługa API jest niedostępna';
-        statusEl.style.color = '#fd7e14';
+        if (response.ok) {
+            failureLabel = data?.collector === 'disconnected'
+                ? 'API działa, kolektor jest odłączony'
+                : 'API odpowiada, połączenie z kolektorem niepotwierdzone';
+        }
     } catch (error) {
         logMessage("warn", 'Brak połączenia z APIARY_COLLECTOR:', error.message);
     }
     
     // Brak połączenia nie uruchamia automatycznie danych demonstracyjnych.
-    statusEl.textContent = '⚠️ Brak połączenia z kolektorem';
+    statusEl.textContent = `⚠️ ${failureLabel}`;
     statusEl.style.color = '#fd7e14';
     AppState.isConnected = false;
     progressEl.style.width = '30%';
