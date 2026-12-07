@@ -1174,6 +1174,30 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
     }
 }]);
 
+
+tests.push(['summary discloses old samples without dropping their last known values', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    await refresh({
+        OLD: { temp: 40, online: false, last_seen: now - 120 },
+        FRESH: { temp: 20, hum: 44, online: true, last_seen: now - 10 },
+        EMPTY: { online: false, last_seen: now - 3600 },
+    });
+    assert.match(elements.summaryCoverage.textContent, /Starsze odczyty w podsumowaniu \(liczba uli\): 1\./);
+    assert.match(elements.summaryCoverage.textContent, /starsze odczyty temperatury \(liczba uli\): 1\./);
+    assert.equal(elements.avgTemp.textContent, '30.0');
+    assert.equal(elements.alertsCount.textContent, 1);
+    await refresh({
+        OLD: { temp: 40, online: true, last_seen: now - 10 },
+        EMPTY: { online: false, last_seen: now - 3600 },
+    });
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /Starsze odczyty/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
