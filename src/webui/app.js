@@ -500,10 +500,16 @@ function renderDashboard() {
         const { className: statusClass, label: statusText } = hiveConnectionStatus(hive);
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const audio = audioReading(hive.audio_dominant_freq);
-        const motionText = motionReading(hive.motion_detected) ?? '--';
+        const motion = motionReading(hive.motion_detected);
+        const motionText = motion ?? '--';
         const swarm = swarmReading(hive.swarm_probability);
         
-        const co2Text = co2Reading(hive.co2_available, hive.co2_eq) ?? 'brak odczytu';
+        const co2 = co2Reading(hive.co2_available, hive.co2_eq);
+        const co2Text = co2 ?? 'brak odczytu';
+        const hasSensorReadings = [hive.temperature, hive.weight, hive.voc_idx].some(Number.isFinite)
+            || normalizePercentage(hive.humidity) !== null
+            || normalizePercentage(hive.battery_level) !== null
+            || [co2, motion, audio, swarm].some(reading => reading !== null);
 
         return `
             <div class="card">
@@ -543,6 +549,7 @@ function renderDashboard() {
                     </div>
                 </div>
                 
+                ${hasSensorReadings ? '' : '<p>Nie ma odczytów sensorów w tym rekordzie ula.</p>'}
                 <p style="margin-top: 0.5rem;">
                     <strong>Znacznik rekordu:</strong> ${escapeHtml(formatSampleTimestamp(hive.timestamp))}
                 </p>
