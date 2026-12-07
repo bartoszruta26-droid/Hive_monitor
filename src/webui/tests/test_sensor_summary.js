@@ -1161,7 +1161,7 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
         const first = label.textContent;
         const readAt = vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox);
         assert.match(first, /Ostatnia odebrana odpowiedź z listą uli:/);
-        assert.match(elements.statusText.textContent, /Odebrano dane uli/);
+        assert.match(elements.statusText.textContent, /Kolektor odpowiada: brak uli na liście/);
         sandbox.fetch = async () => ({ ok: false, status: 503, statusText: 'synthetic' });
         await vm.runInContext('refreshAllData()', sandbox);
         assert.match(elements.statusText.textContent, /Dane uli niedostępne/);
@@ -1336,6 +1336,26 @@ tests.push(['dashboard distinguishes initial waiting from a failed first read', 
     await vm.runInContext('fetchHiveData()', sandbox);
     vm.runInContext('renderDashboard()', sandbox);
     assert.match(elements.hiveCards.innerHTML, /Brak uli w kolektorze/);
+}]);
+
+tests.push(['header identifies empty, partial and populated collector snapshots', async () => {
+    elements.connectionStatus = { style: {}, classList: { toggle() {} } };
+    elements.statusText = {};
+    try {
+        for (const [fixture, expected] of [
+            [{ hives: {} }, 'Kolektor odpowiada: brak uli na liście'],
+            [{ hives: { FICT: { temp: 0 }, INVALID: null } }, 'Odebrano niepełne dane uli'],
+            [{ hives: { FICT: { temp: 0 } } }, 'Odebrano dane uli'],
+            [null, 'Dane uli niedostępne'],
+        ]) {
+            sandbox.apiFixture = fixture;
+            await vm.runInContext('fetchHiveData()', sandbox);
+            assert.equal(elements.statusText.textContent, expected);
+        }
+    } finally {
+        delete elements.connectionStatus;
+        delete elements.statusText;
+    }
 }]);
 
 async function main() {
