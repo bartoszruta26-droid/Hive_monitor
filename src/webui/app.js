@@ -662,7 +662,9 @@ function renderSensorsTable() {
     if (!tbody) return;
 
     const sensors = [];
+    let hivesWithoutReadings = 0;
     AppState.hives.forEach(hive => {
+        const initialReadings = sensors.length;
         const lastRead = formatSampleTimestamp(hive.timestamp);
         const status = hiveConnectionStatus(hive);
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
@@ -678,6 +680,7 @@ function renderSensorsTable() {
         if (swarm !== null) sensors.push({ id: `SWARM-${hive.hive_id}`, type: 'Szacunek rojenia', hive: hive.hive_id, value: swarm, status, lastRead });
         const motion = motionReading(hive.motion_detected);
         if (motion !== null) sensors.push({ id: `MOTION-${hive.hive_id}`, type: 'Czujnik ruchu', hive: hive.hive_id, value: motion, status, lastRead });
+        if (sensors.length === initialReadings) hivesWithoutReadings++;
     });
 
     const partial = AppState.hiveSnapshotPartial === true;
@@ -696,7 +699,10 @@ function renderSensorsTable() {
         return;
     }
 
-    tbody.innerHTML = warningRow + sensors.map(sensor => `
+    const coverageRow = hivesWithoutReadings > 0
+        ? `<tr><td colspan="6">Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.</td></tr>`
+        : '';
+    tbody.innerHTML = warningRow + coverageRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
             <td>${escapeHtml(sensor.type)}</td>

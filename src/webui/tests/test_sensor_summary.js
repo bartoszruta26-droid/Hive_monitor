@@ -1389,6 +1389,26 @@ tests.push(['summary discloses a measurement family absent from every received h
     assert.equal(elements.avgHumidity.textContent, '--');
 }]);
 
+tests.push(['sensor table discloses received hives with no usable readings', async () => {
+    sandbox.apiFixture = { hives: {
+        ZERO: { temp: 0 },
+        MOTION: { motion: false, motion_detected: false },
+        UNMEASURED: { online: false },
+        INVALID: null,
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Bez odczytów sensorów: 1 z 3 odebranych uli/);
+    assert.match(elements.sensorsTable.innerHTML, /Niepełne dane z kolektora/);
+    assert.match(elements.sensorsTable.innerHTML, /TEMP-ZERO/);
+    assert.match(elements.sensorsTable.innerHTML, /MOTION-MOTION/);
+
+    sandbox.apiFixture = { hives: { ZERO: { temp: 0 } } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /Bez odczytów sensorów/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
