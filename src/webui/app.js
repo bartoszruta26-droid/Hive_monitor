@@ -1081,9 +1081,11 @@ function viewHiveDetails(hiveId) {
         const battery = normalizePercentage(hive.battery_level);
         const batteryText = battery === null ? '--' : `${battery}%`;
         const vocText = Number.isFinite(hive.voc_idx) ? String(hive.voc_idx) : '--';
+        const co2 = co2Reading(hive.co2_available, hive.co2_eq);
+        const co2Line = co2 === null ? '' : `\nCO₂: ${co2}`;
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nCzęstotliwość dźwięku: ${audioReading(hive.audio_dominant_freq) ?? '--'}\nSzacunek rojenia: ${swarmReading(hive.swarm_probability) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}${co2Line}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nCzęstotliwość dźwięku: ${audioReading(hive.audio_dominant_freq) ?? '--'}\nSzacunek rojenia: ${swarmReading(hive.swarm_probability) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
     }
 }
 
