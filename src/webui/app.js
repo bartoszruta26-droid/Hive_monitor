@@ -52,6 +52,7 @@ const CONFIG = {
 const AppState = {
     hives: [],
     hiveSnapshotAvailable: false,
+    hiveSnapshotReadFailed: false,
     hiveSnapshotPartial: false,
     sensors: [],
     effectors: [],
@@ -373,6 +374,7 @@ async function fetchHiveData() {
             });
         }
         AppState.hiveSnapshotAvailable = true;
+        AppState.hiveSnapshotReadFailed = false;
         AppState.hiveSnapshotPartial = validRows.length !== rows.length;
         AppState.isConnected = true;
         AppState.lastHiveSnapshotReadAt = new Date();
@@ -383,6 +385,7 @@ async function fetchHiveData() {
         AppState.isConnected = false;
         AppState.hives = [];
         AppState.hiveSnapshotAvailable = false;
+        AppState.hiveSnapshotReadFailed = true;
         AppState.hiveSnapshotPartial = false;
         updateConnectionStatus(false);
         return AppState.hives;
@@ -675,7 +678,9 @@ function renderSensorsTable() {
             ? (partial ? 'Brak odczytów sensorów w odebranej części danych' : 'Brak rzeczywistych odczytów sensorów')
             : AppState.hiveSnapshotAvailable === true
                 ? 'Brak uli w kolektorze'
-                : 'Nie udało się odczytać danych z kolektora';
+                : AppState.hiveSnapshotReadFailed
+                    ? 'Nie udało się odczytać danych z kolektora'
+                    : 'Oczekiwanie na dane kolektora';
         tbody.innerHTML = warningRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
@@ -912,6 +917,7 @@ function loadDemoData() {
     // Brak danych rzeczywistych oznacza pusty stan, nigdy fikcyjne pomiary.
     AppState.hives = [];
     AppState.hiveSnapshotAvailable = false;
+    AppState.hiveSnapshotReadFailed = false;
     AppState.sensors = [];
     AppState.effectors = [];
     AppState.hiveSnapshotPartial = false;

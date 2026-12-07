@@ -1306,6 +1306,21 @@ tests.push(['older alert inputs distinguish values that exceed or equal the thre
     assert.doesNotMatch(elements.summaryCoverage.textContent, /Wśród starszych temperatur/);
 }]);
 
+
+tests.push(['sensor table waits for the first collector result before showing an error', async () => {
+    vm.runInContext('loadDemoData(); renderSensorsTable();', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Oczekiwanie na dane kolektora/);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /Nie udało się|Brak uli/);
+    sandbox.apiFixture = null;
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Nie udało się odczytać danych z kolektora/);
+    sandbox.apiFixture = { hives: {} };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('renderSensorsTable()', sandbox);
+    assert.match(elements.sensorsTable.innerHTML, /Brak uli w kolektorze/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
