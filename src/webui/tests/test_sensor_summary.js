@@ -1409,6 +1409,25 @@ tests.push(['sensor table discloses received hives with no usable readings', asy
     assert.doesNotMatch(elements.sensorsTable.innerHTML, /Bez odczytów sensorów/);
 }]);
 
+tests.push(['text details preserve confirmed CO2 without converting VOC or unavailable readings', () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        elements.hiveDetailsModal = null;
+        for (const [available, ppm, expected] of [
+            [true, 650.25, true], [false, 650.25, false],
+            ['true', 650.25, false], [true, '650.25', false], [true, 0, false],
+        ]) {
+            card({ co2_available: available, co2_eq: ppm, voc_idx: 0 });
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.equal(sandbox.lastAlert.split('\n').includes('CO₂: 650.25 ppm'), expected);
+            assert.ok(sandbox.lastAlert.split('\n').includes('Indeks VOC: 0'));
+            if (!expected) assert.doesNotMatch(sandbox.lastAlert, /ppm|CO₂/);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
