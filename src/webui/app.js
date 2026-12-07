@@ -14,6 +14,7 @@ const CONFIG = {
     apiBaseUrl: '',
     refreshInterval: 10000, // 10 sekund
     maxRetries: 3,
+    hiveFreshnessSeconds: 60,
     endpoints: {
         status: 'api.php?endpoint=status',
         hives: 'api.php?endpoint=hives',
@@ -326,7 +327,7 @@ async function fetchHiveData() {
         const isCurrent = (reportedOnline, seconds) => {
             if (reportedOnline !== true || seconds === null) return false;
             const ageSeconds = observedAt - seconds;
-            return ageSeconds >= 0 && ageSeconds <= 60;
+            return ageSeconds >= 0 && ageSeconds <= CONFIG.hiveFreshnessSeconds;
         };
         const isUnconfirmed = (reportedOnline, seconds) =>
             typeof reportedOnline !== 'boolean'
@@ -585,9 +586,20 @@ function updateSummaryMetrics() {
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
     const unknownConnections = hives.filter(isHiveConnectionUnconfirmed).length;
+    const observedAt = Date.now() / 1000;
+    const staleRecords = hives.filter(hive => {
+        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+        return sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
+    });
+    const staleSummaryCount = staleRecords.filter(hive =>
+        Number.isFinite(hive.temperature) || normalizePercentage(hive.humidity) !== null ||
+        Number.isFinite(hive.weight)).length;
+    const staleTempCount = staleRecords.filter(hive => Number.isFinite(hive.temperature)).length;
     const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
+        staleSummaryCount ? `Starsze odczyty w podsumowaniu (liczba uli): ${staleSummaryCount}.` : '',
+        staleTempCount ? `Alerty uwzględniają także starsze odczyty temperatury (liczba uli): ${staleTempCount}.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
