@@ -791,7 +791,7 @@ tests.push(['summary discloses measurement coverage even when every hive record 
     assert.equal(elements.summaryCoverage.textContent, '');
     assert.equal(elements.totalWeight.textContent, '2.00');
     await refresh({ NONE: { online: false } });
-    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.match(elements.summaryCoverage.textContent, /Brak pomiarów temperatury, wilgotności i wagi/);
     assert.equal(elements.avgTemp.textContent, '--');
     assert.equal(elements.alertsCount.textContent, '--');
 }]);
@@ -1356,6 +1356,23 @@ tests.push(['header identifies empty, partial and populated collector snapshots'
         delete elements.connectionStatus;
         delete elements.statusText;
     }
+}]);
+
+tests.push(['summary explains why records without aggregate measurements show blanks', async () => {
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData();', sandbox);
+        vm.runInContext('updateSummaryMetrics();', sandbox);
+    };
+    await refresh({ NO_SAMPLE: { online: false }, INVALID: null });
+    assert.match(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
+    assert.match(elements.summaryCoverage.textContent, /Brak pomiarów temperatury, wilgotności i wagi/);
+    assert.equal(elements.totalHives.textContent, 1);
+    assert.equal(elements.alertsCount.textContent, '--');
+    await refresh({ ZERO: { temp: 0, online: false } });
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /Brak pomiarów temperatury, wilgotności i wagi/);
+    assert.equal(elements.avgTemp.textContent, '0.0');
+    assert.equal(elements.alertsCount.textContent, 0);
 }]);
 
 async function main() {

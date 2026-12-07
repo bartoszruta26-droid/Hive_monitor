@@ -625,6 +625,8 @@ function updateSummaryMetrics() {
         ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
+        hives.length > 0 && !temperatures.length && !humidities.length && !weights.length
+            ? 'Brak pomiarów temperatury, wilgotności i wagi w odebranych rekordach.' : '',
         unconfirmedSummaryTimeCount ? `Odczyty bez wiarygodnego czasu w podsumowaniu (liczba uli): ${unconfirmedSummaryTimeCount}.` : '',
         staleSummaryCount ? `Starsze odczyty w podsumowaniu (liczba uli): ${staleSummaryCount}.` : '',
         unconfirmedTempTimeCount ? `Alerty uwzględniają temperatury bez wiarygodnego czasu (liczba uli): ${unconfirmedTempTimeCount}.` : '',
