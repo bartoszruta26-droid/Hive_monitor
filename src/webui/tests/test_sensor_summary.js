@@ -1088,6 +1088,27 @@ tests.push(['next refresh updates collector recovery without delaying the hive s
     }
 }]);
 
+tests.push(['keyed snapshots normalize hive identity and exclude ambiguous duplicates', async () => {
+    const fetch = sandbox.fetch;
+    try {
+        sandbox.fetch = async () => ({
+            ok: true, json: async () => ({
+                hives: { FICT: { temp: 20 }, ' FICT ': { temp: 23 }, ' UNIQUE ': { temp: 21 } }
+            })
+        });
+        const rows = await vm.runInContext('fetchHiveData()', sandbox);
+        assert.deepEqual(Array.from(rows, row => row.hive_id), ['UNIQUE']);
+        assert.equal(rows[0].temperature, 21);
+        assert.equal(vm.runInContext('AppState.hiveSnapshotPartial', sandbox), true);
+        vm.runInContext('renderDashboard()', sandbox);
+        assert.match(elements.hiveCards.innerHTML, /Niepełne dane/);
+        assert.match(elements.hiveCards.innerHTML, /UNIQUE/);
+        assert.doesNotMatch(elements.hiveCards.innerHTML, /FICT/);
+    } finally {
+        sandbox.fetch = fetch;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
