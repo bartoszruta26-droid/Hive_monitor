@@ -1273,6 +1273,20 @@ tests.push(['alert summary labels temperature inputs without a reliable sample t
     assert.equal(elements.alertsCount.textContent, 0);
 }]);
 
+tests.push(['uncertain temperature inputs are distinguished from triggered alerts', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = { hives: {
+        OLD_HOT: { temp: 45, online: true, last_seen: now - 120 },
+        UNKNOWN_HOT: { temp: 40, online: true },
+        UNKNOWN_COOL: { temp: 20, online: true },
+        FRESH: { temp: 25, online: true, last_seen: now - 10 },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.match(elements.summaryCoverage.textContent, /Z tych temperatur próg przekracza: 1 z 2\./);
+    assert.equal(elements.alertsCount.textContent, 2);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

@@ -603,8 +603,11 @@ function updateSummaryMetrics() {
         return sampleTime === null || sampleTime > observedAt;
     });
     const unconfirmedSummaryTimeCount = recordsWithUnconfirmedTime.length;
-    const unconfirmedTempTimeCount = recordsWithUnconfirmedTime
-        .filter(hive => Number.isFinite(hive.temperature)).length;
+    const exceedsAlertThreshold = value => value > CONFIG.settings.alertThreshold;
+    const unconfirmedTemperatureReadings = recordsWithUnconfirmedTime
+        .map(hive => hive.temperature).filter(Number.isFinite);
+    const unconfirmedTempTimeCount = unconfirmedTemperatureReadings.length;
+    const unconfirmedTempAlertCount = unconfirmedTemperatureReadings.filter(exceedsAlertThreshold).length;
     const staleTempCount = staleRecords.filter(hive => Number.isFinite(hive.temperature)).length;
     const coverageMessage = !hasSnapshot ? 'Nie odebrano danych do podsumowania.' : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
@@ -612,6 +615,7 @@ function updateSummaryMetrics() {
         unconfirmedSummaryTimeCount ? `Odczyty bez wiarygodnego czasu w podsumowaniu (liczba uli): ${unconfirmedSummaryTimeCount}.` : '',
         staleSummaryCount ? `Starsze odczyty w podsumowaniu (liczba uli): ${staleSummaryCount}.` : '',
         unconfirmedTempTimeCount ? `Alerty uwzględniają temperatury bez wiarygodnego czasu (liczba uli): ${unconfirmedTempTimeCount}.` : '',
+        unconfirmedTempTimeCount ? `Z tych temperatur próg przekracza: ${unconfirmedTempAlertCount} z ${unconfirmedTempTimeCount}.` : '',
         staleTempCount ? `Alerty uwzględniają także starsze odczyty temperatury (liczba uli): ${staleTempCount}.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
@@ -628,7 +632,7 @@ function updateSummaryMetrics() {
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
     // Liczenie alertów (temperatura > próg)
-    const alerts = temperatures.filter(value => value > CONFIG.settings.alertThreshold).length;
+    const alerts = temperatures.filter(exceedsAlertThreshold).length;
     alertsCountEl.textContent = temperatures.length ? alerts : '--';
     alertsCountEl.style.color = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
 }
