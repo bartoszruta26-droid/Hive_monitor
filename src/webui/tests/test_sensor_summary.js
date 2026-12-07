@@ -1428,6 +1428,25 @@ tests.push(['text details preserve confirmed CO2 without converting VOC or unava
     }
 }]);
 
+tests.push(['summary distinguishes fresh temperature alerts from older or undated results', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    const older = { OLD_HIGH: { temp: 43, last_seen: now - 120 }, NO_TIME: { temp: 44 } };
+    await refresh({ ...older, FRESH_ZERO: { temp: 0, last_seen: now - 5 } });
+    assert.match(elements.summaryCoverage.textContent, /Wśród aktualnych temperatur próg przekracza: 0 z 1\./);
+    assert.equal(elements.alertsCount.textContent, 2);
+    await refresh(older);
+    assert.match(elements.summaryCoverage.textContent, /Brak odczytów temperatury z aktualnym czasem\./);
+    assert.equal(elements.alertsCount.textContent, 2);
+    await refresh({ FRESH: { temp: 43, last_seen: now - 5 } });
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /aktualnych temperatur|Brak odczytów temperatury z aktualnym/);
+    assert.equal(elements.alertsCount.textContent, 1);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

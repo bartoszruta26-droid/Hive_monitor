@@ -622,6 +622,12 @@ function updateSummaryMetrics() {
     const staleTemperatures = staleRecords.map(hive => hive.temperature).filter(Number.isFinite);
     const staleTempCount = staleTemperatures.length;
     const staleTempAlertCount = staleTemperatures.filter(exceedsAlertThreshold).length;
+    const alerts = temperatures.filter(exceedsAlertThreshold).length;
+    // The total includes all received temperatures. Explain the fresh
+    // subset when some readings are old or have an unconfirmed timestamp.
+    const hasNoncurrentTemperature = staleTempCount + unconfirmedTempTimeCount > 0;
+    const freshTempCount = temperatures.length - staleTempCount - unconfirmedTempTimeCount;
+    const freshTempAlertCount = alerts - staleTempAlertCount - unconfirmedTempAlertCount;
     const coverageMessage = !hasSnapshot ? (AppState.hiveSnapshotReadFailed
         ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
@@ -634,6 +640,9 @@ function updateSummaryMetrics() {
         unconfirmedTempTimeCount ? `Z tych temperatur próg przekracza: ${unconfirmedTempAlertCount} z ${unconfirmedTempTimeCount}.` : '',
         staleTempCount ? `Alerty uwzględniają także starsze odczyty temperatury (liczba uli): ${staleTempCount}.` : '',
         staleTempCount ? `Wśród starszych temperatur próg przekracza: ${staleTempAlertCount} z ${staleTempCount}.` : '',
+        hasNoncurrentTemperature ? (freshTempCount
+            ? `Wśród aktualnych temperatur próg przekracza: ${freshTempAlertCount} z ${freshTempCount}.`
+            : 'Brak odczytów temperatury z aktualnym czasem.') : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
@@ -648,8 +657,6 @@ function updateSummaryMetrics() {
     avgHumidityEl.textContent = average(humidities);
     totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
     
-    // Liczenie alertów (temperatura > próg)
-    const alerts = temperatures.filter(exceedsAlertThreshold).length;
     alertsCountEl.textContent = temperatures.length ? alerts : '--';
     alertsCountEl.style.color = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
 }
