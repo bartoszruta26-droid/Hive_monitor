@@ -1447,6 +1447,23 @@ tests.push(['summary distinguishes fresh temperature alerts from older or undate
     assert.equal(elements.alertsCount.textContent, 1);
 }]);
 
+tests.push(['hive card distinguishes an empty sensor record from a valid zero or unavailable CO2', async () => {
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('renderDashboard()', sandbox);
+        return elements.hiveCards.innerHTML;
+    };
+    for (const record of [{ online: false }, { co2: 650 }, { hum: 130 }]) {
+        const html = await refresh({ NO_SAMPLE: record });
+        assert.match(html, /Nie ma odczytów sensorów w tym rekordzie ula/);
+    }
+    for (const record of [{ temp: 0 }, { motion: false }, { voc: 0 }]) {
+        const html = await refresh({ VALID: record });
+        assert.doesNotMatch(html, /Nie ma odczytów sensorów w tym rekordzie ula/);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
