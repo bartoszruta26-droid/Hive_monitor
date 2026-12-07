@@ -759,7 +759,7 @@ tests.push(['summary distinguishes zero verified online from an unconfirmed conn
     assert.equal(elements.onlineHives.textContent, 0);
     assert.match(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
     assert.match(elements.summaryCoverage.textContent, /Ule bez potwierdzonego statusu: 1/);
-    await refresh({ hives: { FICT: { temp: 0, online: false } } });
+    await refresh({ hives: { FICT: { temp: 0, online: false, last_seen: Math.floor(Date.now() / 1000) - 10 } } });
     assert.equal(elements.onlineHives.textContent, 0);
     assert.equal(elements.summaryCoverage.textContent, '');
 }]);
@@ -785,8 +785,9 @@ tests.push(['summary discloses measurement coverage even when every hive record 
     assert.equal(elements.totalWeight.textContent, '0.00');
     assert.equal(elements.alertsCount.textContent, 0);
 
-    await refresh({ BOTH: { temp: 0, hum: 0, weight: 0, online: false },
-        ALSO: { temp: 5, hum: 20, weight: 2, online: false } });
+    const last_seen = Math.floor(Date.now() / 1000) - 10;
+    await refresh({ BOTH: { temp: 0, hum: 0, weight: 0, online: false, last_seen },
+        ALSO: { temp: 5, hum: 20, weight: 2, online: false, last_seen } });
     assert.equal(elements.summaryCoverage.textContent, '');
     assert.equal(elements.totalWeight.textContent, '2.00');
     await refresh({ NONE: { online: false } });
@@ -1210,6 +1211,28 @@ tests.push(['old record timestamps are labelled for the specific hive across vie
             assert.equal(html.includes('(starszy odczyt)'), expected);
         }
     }
+}]);
+
+tests.push(['summary distinguishes unknown sample times from old records', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    sandbox.apiFixture = { hives: {
+        NONE: { temp: 0, online: false },
+        FUTURE: { hum: 42, online: true, last_seen: now + 3600 },
+        OLD: { temp: 30, online: false, last_seen: now - 120 },
+        EMPTY: { online: false },
+    } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.match(elements.summaryCoverage.textContent, /Odczyty bez wiarygodnego czasu w podsumowaniu .*: 2[.]/);
+    assert.match(elements.summaryCoverage.textContent, /Starsze odczyty w podsumowaniu .*: 1[.]/);
+    assert.equal(elements.avgTemp.textContent, '15.0');
+    assert.equal(elements.avgHumidity.textContent, '42.0');
+
+    sandbox.apiFixture = { hives: { FRESH: { temp: 0, online: true, last_seen: now - 10 } } };
+    await vm.runInContext('fetchHiveData()', sandbox);
+    vm.runInContext('updateSummaryMetrics()', sandbox);
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /bez wiarygodnego czasu/);
+    assert.equal(elements.avgTemp.textContent, '0.0');
 }]);
 
 async function main() {
