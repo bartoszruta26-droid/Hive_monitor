@@ -855,7 +855,6 @@ async function refreshAllData() {
         renderDashboard();
         renderSensorsTable();
         renderEffectorsTable();
-        updateHiveSelects();
     } catch (error) {
         logMessage("error", "Błąd odświeżania danych", error.message);
     } finally {
@@ -876,7 +875,6 @@ function loadDemoData() {
     renderDashboard();
     renderSensorsTable();
     renderEffectorsTable();
-    updateHiveSelects();
 }
 
 // ============================================================================

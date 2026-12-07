@@ -1009,6 +1009,45 @@ tests.push(['successful health response does not hide a failure to load hive dat
     }
 }]);
 
+tests.push(['read-only dashboard starts polling and loads a real snapshot without obsolete selectors', async () => {
+    let ready;
+    const intervals = [];
+    const requested = [];
+    const header = { style: {}, classList: { toggle() {} } };
+    const status = {};
+    const panel = { style: {} };
+    const nodes = {
+        connectionStatus: header, statusText: status, collectorStatus: panel,
+        connectionProgress: { style: {} }, hiveCards: { innerHTML: '' },
+    };
+    const scope = vm.createContext({
+        console, AbortSignal,
+        localStorage: { getItem() { return null; } },
+        setInterval(fn, delay) { intervals.push([fn, delay]); return intervals.length; },
+        fetch: async url => {
+            requested.push(url);
+            return { ok: true, json: async () => url.includes('endpoint=hives')
+                ? [{ hive_id: 'FICT', temperature: 24 }]
+                : { collector: 'connected', mode: 'live' } };
+        },
+        document: {
+            addEventListener(name, fn) { if (name === 'DOMContentLoaded') ready = fn; },
+            querySelectorAll() { return []; },
+            getElementById(id) { return nodes[id] ?? null; },
+        },
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), scope);
+    assert.equal(typeof ready, 'function');
+    assert.doesNotThrow(ready);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(intervals.length, 2);
+    assert.equal(requested.filter(url => url.includes('endpoint=health')).length, 1);
+    assert.equal(requested.filter(url => url.includes('endpoint=hives')).length, 1);
+    assert.match(status.textContent, /Odebrano dane uli/);
+    assert.match(panel.textContent, /Połączono z kolektorem/);
+    assert.match(nodes.hiveCards.innerHTML, /FICT/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
