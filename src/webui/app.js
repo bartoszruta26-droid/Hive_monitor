@@ -212,9 +212,12 @@ async function checkCollectorConnection() {
             signal: AbortSignal.timeout(5000)
         });
         
-        if (!response.ok) failureLabel = 'Usługa API jest niedostępna';
+        failureLabel = response.ok
+            ? 'API odpowiedziało, ale nie udało się odczytać stanu kolektora'
+            : 'Usługa API jest niedostępna';
         const data = response.ok ? await response.json() : null;
-        const collectorConnected = data && data.collector === 'connected' && data.mode === 'live';
+        const hasHealthObject = data !== null && typeof data === 'object' && !Array.isArray(data);
+        const collectorConnected = hasHealthObject && data.collector === 'connected' && data.mode === 'live';
 
         if (collectorConnected) {
             statusEl.textContent = '✅ Połączono z kolektorem';
@@ -223,15 +226,15 @@ async function checkCollectorConnection() {
             return true;
         }
 
-        if (response.ok) {
-            failureLabel = data?.collector === 'disconnected'
+        if (response.ok && hasHealthObject) {
+            failureLabel = data.collector === 'disconnected'
                 ? 'API działa, kolektor jest odłączony'
                 : 'API odpowiada, połączenie z kolektorem niepotwierdzone';
         }
     } catch (error) {
         const reason = typeof error?.message === 'string' && error.message.trim()
             ? error.message : 'Brak szczegółów błędu';
-        logMessage("warn", 'Brak połączenia z APIARY_COLLECTOR:', reason);
+        logMessage("warn", 'Błąd sprawdzania stanu kolektora:', reason);
     }
     
     // Brak połączenia nie uruchamia automatycznie danych demonstracyjnych.
