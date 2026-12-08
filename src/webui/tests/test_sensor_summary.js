@@ -1604,6 +1604,37 @@ tests.push(['a rejected hive read without error details clears the current summa
     }
 }]);
 
+tests.push(['collector status leaves pending after a rejection without details and recovers', async () => {
+    const originalFetch = sandbox.fetch;
+    elements.collectorStatus = { style: {} };
+    elements.connectionProgress = { style: {} };
+    try {
+        for (const rejection of [null, undefined]) {
+            sandbox.fetch = async url => {
+                if (url.includes('endpoint=health')) throw rejection;
+                return { ok: true, json: async () => ({ hives: { FICT: { temp: 0 } } }) };
+            };
+            await vm.runInContext('refreshAllData()', sandbox);
+            assert.match(elements.collectorStatus.textContent, /Brak połączenia z kolektorem/);
+            assert.equal(elements.connectionProgress.style.width, '30%');
+            assert.equal(elements.avgTemp.textContent, '0.0');
+            assert.equal(vm.runInContext('AppState.isRefreshing', sandbox), false);
+            sandbox.fetch = async url => ({
+                ok: true,
+                json: async () => url.includes('endpoint=health')
+                    ? { collector: 'connected', mode: 'live' } : [],
+            });
+            await vm.runInContext('refreshAllData()', sandbox);
+            assert.match(elements.collectorStatus.textContent, /Połączono z kolektorem/);
+            assert.equal(elements.connectionProgress.style.width, '100%');
+        }
+    } finally {
+        sandbox.fetch = originalFetch;
+        delete elements.collectorStatus;
+        delete elements.connectionProgress;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
