@@ -451,12 +451,15 @@ function formatSensorReading(value, decimals) {
     return Number.isFinite(value) ? value.toFixed(decimals) : '--';
 }
 
-function isHiveConnectionUnconfirmed(hive) {
-    return hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean';
+function isHiveConnectionUnconfirmed(hive, observedAt) {
+    if (hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean') return true;
+    const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+    // A clock correction can move a previously confirmed sample into the future.
+    return hive.is_online === true && sampleTime !== null && sampleTime > observedAt;
 }
 
 function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
-    if (isHiveConnectionUnconfirmed(hive)) {
+    if (isHiveConnectionUnconfirmed(hive, observedAt)) {
         return { className: 'status-warning', label: 'NIEPOTWIERDZONY' };
     }
     // A cached record can age out between the collector read and a later render.
@@ -605,8 +608,8 @@ function updateSummaryMetrics() {
         .map(([label, count]) => `${label}: ${count}/${hives.length}`);
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
-    const unknownConnections = hives.filter(isHiveConnectionUnconfirmed).length;
     const observedAt = Date.now() / 1000;
+    const unknownConnections = hives.filter(hive => isHiveConnectionUnconfirmed(hive, observedAt)).length;
     const staleRecords = hives.filter(hive => {
         const sampleTime = normalizeSampleTimestamp(hive.timestamp);
         return sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
