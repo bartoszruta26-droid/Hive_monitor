@@ -385,7 +385,9 @@ async function fetchHiveData() {
         updateConnectionStatus(true);
         return AppState.hives;
     } catch (error) {
-        logMessage("error", 'Błąd pobierania danych:', error.message);
+        const reason = typeof error?.message === 'string' && error.message.trim()
+            ? error.message : 'Brak szczegółów błędu';
+        logMessage("error", 'Błąd pobierania danych:', reason);
         AppState.isConnected = false;
         AppState.hives = [];
         AppState.hiveSnapshotAvailable = false;
