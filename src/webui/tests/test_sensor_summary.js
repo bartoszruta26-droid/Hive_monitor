@@ -809,6 +809,12 @@ tests.push(['sensor table and details identify future record timestamps without 
             else assert.doesNotMatch(html, /znacznik z przyszłości/);
             if (seconds === null) assert.match(html, /Brak znacznika czasu/);
         }
+        if (seconds === null) {
+            assert.doesNotMatch(elements.sensorsTable.innerHTML, /<time\b/);
+        } else {
+            const iso = new Date(seconds * 1000).toISOString();
+            assert.ok(elements.sensorsTable.innerHTML.includes('<time datetime="' + iso + '">'));
+        }
         if (future) assert.match(detailsContent.innerHTML, /NIEPOTWIERDZONY/);
         if (!future && seconds !== null) assert.match(detailsContent.innerHTML, /ONLINE/);
     }

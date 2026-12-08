@@ -712,7 +712,11 @@ function renderSensorsTable() {
     let hivesWithoutReadings = 0;
     AppState.hives.forEach(hive => {
         const initialReadings = sensors.length;
-        const lastRead = formatSampleTimestamp(hive.timestamp);
+        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+        const label = escapeHtml(formatSampleTimestamp(sampleTime));
+        // Keep the collector's record time distinct from a missing timestamp.
+        const lastRead = sampleTime === null ? label
+            : `<time datetime="${new Date(sampleTime * 1000).toISOString()}">${label}</time>`;
         const status = hiveConnectionStatus(hive);
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
@@ -756,7 +760,7 @@ function renderSensorsTable() {
             <td>${escapeHtml(sensor.hive)}</td>
             <td>${escapeHtml(sensor.value)}</td>
             <td><span class="card-status ${sensor.status.className}">${sensor.status.label}</span></td>
-            <td>${escapeHtml(sensor.lastRead)}</td>
+            <td>${sensor.lastRead}</td>
         </tr>
     `).join('');
 }
