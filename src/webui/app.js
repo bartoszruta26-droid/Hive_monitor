@@ -55,6 +55,7 @@ const AppState = {
     openedHiveDetailsId: null,
     hiveDetailsOpener: null,
     hiveSnapshotReadFailed: false,
+    hiveSnapshotNoUsableRecords: false,
     hiveSnapshotPartial: false,
     sensors: [],
     effectors: [],
@@ -294,6 +295,7 @@ function updateConnectionStatus(connected) {
 // POBIERANIE DANYCH
 // ============================================================================
 async function fetchHiveData() {
+    let noUsableRecords = false;
     try {
         const response = await fetch(`${CONFIG.apiBaseUrl}${CONFIG.endpoints.hives}`, {
             method: 'GET',
@@ -347,6 +349,7 @@ async function fetchHiveData() {
         // No reliable attribution exists when multiple rows share a normalized ID.
         const validRows = candidateRows.filter(row => idCounts.get(rowId(row)) === 1);
         if (rows.length && !validRows.length) {
+            noUsableRecords = true;
             throw new Error('Nieprawidłowa odpowiedź kolektora: brak poprawnych rekordów uli');
         }
         if (validRows.length !== rows.length) {
@@ -405,6 +408,7 @@ async function fetchHiveData() {
         }
         AppState.hiveSnapshotAvailable = true;
         AppState.hiveSnapshotReadFailed = false;
+        AppState.hiveSnapshotNoUsableRecords = false;
         AppState.hiveSnapshotPartial = validRows.length !== rows.length;
         AppState.isConnected = true;
         AppState.lastHiveSnapshotReadAt = new Date();
@@ -418,6 +422,7 @@ async function fetchHiveData() {
         AppState.hives = [];
         AppState.hiveSnapshotAvailable = false;
         AppState.hiveSnapshotReadFailed = true;
+        AppState.hiveSnapshotNoUsableRecords = noUsableRecords;
         AppState.hiveSnapshotPartial = false;
         updateConnectionStatus(false);
         return AppState.hives;
@@ -506,6 +511,8 @@ function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
         : { className: 'status-offline', label: 'OFFLINE' };
 }
 
+const NO_USABLE_HIVE_RECORDS = 'Nie udało się odczytać żadnego rekordu ula';
+
 function renderDashboard() {
     const hiveCardsContainer = document.getElementById('hiveCards');
     
@@ -517,9 +524,13 @@ function renderDashboard() {
     if (!AppState.hives || AppState.hives.length === 0) {
         const confirmedEmpty = AppState.hiveSnapshotAvailable === true;
         const failed = AppState.hiveSnapshotReadFailed === true;
-        const title = confirmedEmpty ? 'Brak uli w kolektorze'
+        const noUsableRecords = AppState.hiveSnapshotNoUsableRecords;
+        const title = noUsableRecords ? NO_USABLE_HIVE_RECORDS
+            : confirmedEmpty ? 'Brak uli w kolektorze'
             : failed ? 'Brak danych z uli' : 'Oczekiwanie na dane kolektora';
-        const hint = confirmedEmpty
+        const hint = noUsableRecords
+            ? 'Kolektor zwrócił rekordy, ale żaden nie nadawał się do wyświetlenia.'
+            : confirmedEmpty
             ? 'Kolektor odpowiada, ale nie ma na liście żadnego ula.'
             : failed ? 'Sprawdź połączenie z kolektorem i spróbuj odświeżyć dane.'
                 : 'Nie zakończono jeszcze pierwszego odczytu.';
@@ -674,7 +685,8 @@ function updateSummaryMetrics() {
     const hasNoncurrentTemperature = staleTempCount + unconfirmedTempTimeCount > 0;
     const freshTempCount = temperatures.length - staleTempCount - unconfirmedTempTimeCount;
     const freshTempAlertCount = alerts - staleTempAlertCount - unconfirmedTempAlertCount;
-    const coverageMessage = !hasSnapshot ? (AppState.hiveSnapshotReadFailed
+    const coverageMessage = !hasSnapshot ? (AppState.hiveSnapshotNoUsableRecords
+        ? `${NO_USABLE_HIVE_RECORDS}.` : AppState.hiveSnapshotReadFailed
         ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
         hives.length === 0 ? 'Kolektor nie zwrócił żadnego ula.' : '',
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
@@ -749,9 +761,11 @@ function renderSensorsTable() {
             ? (partial ? 'Brak odczytów sensorów w odebranej części danych' : 'Brak rzeczywistych odczytów sensorów')
             : AppState.hiveSnapshotAvailable === true
                 ? 'Brak uli w kolektorze'
-                : AppState.hiveSnapshotReadFailed
-                    ? 'Nie udało się odczytać danych z kolektora'
-                    : 'Oczekiwanie na dane kolektora';
+                : AppState.hiveSnapshotNoUsableRecords
+                    ? NO_USABLE_HIVE_RECORDS
+                    : AppState.hiveSnapshotReadFailed
+                        ? 'Nie udało się odczytać danych z kolektora'
+                        : 'Oczekiwanie na dane kolektora';
         tbody.innerHTML = warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
@@ -993,6 +1007,7 @@ function loadDemoData() {
     AppState.hives = [];
     AppState.hiveSnapshotAvailable = false;
     AppState.hiveSnapshotReadFailed = false;
+    AppState.hiveSnapshotNoUsableRecords = false;
     AppState.sensors = [];
     AppState.effectors = [];
     AppState.hiveSnapshotPartial = false;

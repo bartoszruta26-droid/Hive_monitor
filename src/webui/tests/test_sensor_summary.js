@@ -1844,6 +1844,35 @@ tests.push(['connection live region changes only when the collector state change
     }
 }]);
 
+tests.push(['an unusable snapshot is distinguished from an empty apiary and a missing response', async () => {
+    const saved = sandbox.apiFixture;
+    try {
+        for (const [hives, expectedCount] of [[{ INVALID: null }, '--'], [{}, 0], [{ INVALID: null }, '--'], [null, '--']]) {
+            sandbox.apiFixture = hives === null ? null : { hives };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext('renderDashboard(); renderSensorsTable()', sandbox);
+            assert.equal(elements.totalHives.textContent, expectedCount);
+            assert.equal(elements.onlineHives.textContent, expectedCount);
+            const panels = [
+                elements.hiveCards.innerHTML, elements.summaryCoverage.textContent,
+                elements.sensorsTable.innerHTML,
+            ];
+            for (const html of panels) {
+                if (hives === null) {
+                    assert.doesNotMatch(html, /Nie udało się odczytać żadnego rekordu ula|Brak uli w kolektorze/);
+                } else if (expectedCount === '--') {
+                    assert.match(html, /Nie udało się odczytać żadnego rekordu ula/);
+                    assert.doesNotMatch(html, /Brak uli w kolektorze|nie zwrócił żadnego ula/);
+                } else {
+                    assert.match(html, /Brak uli w kolektorze|nie zwrócił żadnego ula/);
+                }
+            }
+        }
+    } finally {
+        sandbox.apiFixture = saved;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
