@@ -1635,6 +1635,34 @@ tests.push(['collector status leaves pending after a rejection without details a
     }
 }]);
 
+tests.push(['open hive details mark their saved readings after failed and recovered polling', async () => {
+    const originalFetch = sandbox.fetch;
+    try {
+        sandbox.fetch = async () => ({ ok: true, json: async () => ({ hives: { FICT: { temp: 0 } } }) });
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        const shown = detailsContent.innerHTML;
+        assert.match(shown, /id="hiveDetailsReadNotice" role="status"/);
+        assert.match(shown, /0\.0/);
+        const notice = elements.hiveDetailsReadNotice = { textContent: '' };
+        sandbox.fetch = async () => { throw new Error('test response unavailable'); };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        assert.match(notice.textContent, /Nie udało się odświeżyć/);
+        assert.equal(detailsContent.innerHTML, shown);
+
+        sandbox.fetch = async () => ({ ok: true, json: async () => ({ hives: { FICT: { temp: 7 } } }) });
+        await vm.runInContext('fetchHiveData()', sandbox);
+        assert.match(notice.textContent, /Nadeszła nowsza odpowiedź/);
+        assert.equal(detailsContent.innerHTML, shown);
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        assert.match(detailsContent.innerHTML, /7\.0/);
+        assert.doesNotMatch(detailsContent.innerHTML, /Nadeszła nowsza odpowiedź/);
+    } finally {
+        sandbox.fetch = originalFetch;
+        delete elements.hiveDetailsReadNotice;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
