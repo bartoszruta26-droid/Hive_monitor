@@ -1751,6 +1751,17 @@ tests.push(['hive details move focus inside and return it without relying on a r
         opener.isConnected = false; // Polling re-renders the cards.
         vm.runInContext("closeModal('hiveDetailsModal')", sandbox);
         assert.deepEqual(calls, ['heading', 'opener', 'heading', 'dashboard']);
+
+        const disabledOpener = { isConnected: true, focus() { calls.push('no-op'); } };
+        doc.activeElement = disabledOpener;
+        vm.runInContext("viewHiveDetails('FICT'); closeModal('hiveDetailsModal')", sandbox);
+        assert.equal(doc.activeElement, fallback);
+        assert.deepEqual(calls.slice(-3), ['heading', 'no-op', 'dashboard']);
+
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        doc.activeElement = opener; // Focus already moved elsewhere before close.
+        vm.runInContext("closeModal('hiveDetailsModal')", sandbox);
+        assert.equal(doc.activeElement, opener);
         const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
         assert.match(html, /id="hiveDetailsModal" role="dialog" aria-labelledby="hiveDetailsTitle"/);
     } finally {
