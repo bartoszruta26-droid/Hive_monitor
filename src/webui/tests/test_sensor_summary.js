@@ -1580,6 +1580,30 @@ tests.push(['a cached online sample is unconfirmed after the local clock moves b
     }
 }]);
 
+
+tests.push(['a rejected hive read without error details clears the current summary and can recover', async () => {
+    const goodFetch = sandbox.fetch;
+    try {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0 } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+        assert.equal(elements.avgTemp.textContent, '0.0');
+        for (const rejection of [null, undefined]) {
+            sandbox.fetch = async () => { throw rejection; };
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext('updateSummaryMetrics(); renderSensorsTable()', sandbox);
+            assert.equal(elements.totalHives.textContent, '--');
+            assert.match(elements.summaryCoverage.textContent, /Nie odebrano danych/);
+            sandbox.fetch = goodFetch;
+            await vm.runInContext('fetchHiveData()', sandbox);
+            vm.runInContext('updateSummaryMetrics()', sandbox);
+            assert.equal(elements.avgTemp.textContent, '0.0');
+        }
+    } finally {
+        sandbox.fetch = goodFetch;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
