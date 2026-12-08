@@ -1687,6 +1687,59 @@ tests.push(['open details distinguish partial absence from absence in a complete
     }
 }]);
 
+tests.push(['hive details move focus inside and return it without relying on a replaced card', async () => {
+    const modal = elements.hiveDetailsModal;
+    const doc = sandbox.document;
+    const calls = [];
+    let open = false;
+    const control = name => ({ isConnected: true, focus() { calls.push(name); doc.activeElement = this; } });
+    const opener = control('opener');
+    const heading = control('heading');
+    const fallback = control('dashboard');
+    const listeners = {};
+    elements.hiveDetailsTitle = heading;
+    doc.activeElement = opener;
+    doc.querySelectorAll = () => [elements.hiveDetailsModal];
+    doc.querySelector = () => fallback;
+    elements.hiveDetailsModal = {
+        querySelector: modal.querySelector,
+        contains: el => el === heading,
+        classList: {
+            add() { open = true; },
+            remove() { open = false; },
+            contains() { return open; },
+        },
+        addEventListener(name, fn) { listeners[name] = fn; },
+    };
+    try {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0 } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext("initModals(); viewHiveDetails('FICT')", sandbox);
+        assert.equal(open, true);
+        assert.match(detailsContent.innerHTML, /<h2 id="hiveDetailsTitle" tabindex="-1">/);
+        assert.match(detailsContent.innerHTML, /aria-label="Zamknij szczegóły ula"/);
+        assert.deepEqual(calls, ['heading']);
+        const key = { key: 'Escape', preventDefault() { this.defaultPrevented = true; } };
+        listeners.keydown(key);
+        assert.equal(key.defaultPrevented, true);
+        assert.equal(open, false);
+        assert.deepEqual(calls, ['heading', 'opener']);
+
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        opener.isConnected = false; // Polling re-renders the cards.
+        vm.runInContext("closeModal('hiveDetailsModal')", sandbox);
+        assert.deepEqual(calls, ['heading', 'opener', 'heading', 'dashboard']);
+        const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+        assert.match(html, /id="hiveDetailsModal" role="dialog" aria-labelledby="hiveDetailsTitle"/);
+    } finally {
+        elements.hiveDetailsModal = modal;
+        delete elements.hiveDetailsTitle;
+        delete doc.activeElement;
+        delete doc.querySelectorAll;
+        delete doc.querySelector;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

@@ -53,6 +53,7 @@ const AppState = {
     hives: [],
     hiveSnapshotAvailable: false,
     openedHiveDetailsId: null,
+    hiveDetailsOpener: null,
     hiveSnapshotReadFailed: false,
     hiveSnapshotPartial: false,
     sensors: [],
@@ -986,7 +987,22 @@ function loadDemoData() {
 // MODALS
 // ============================================================================
 function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    const hiveDetails = modalId === 'hiveDetailsModal';
+    const restoreFocus = hiveDetails && modal.contains(document.activeElement);
+    modal.classList.remove('active');
+    if (hiveDetails) {
+        const opener = AppState.hiveDetailsOpener;
+        AppState.hiveDetailsOpener = null;
+        AppState.openedHiveDetailsId = null;
+        if (restoreFocus) {
+            // Polling can replace the opener while the details remain visible.
+            const target = opener?.isConnected ? opener
+                : document.querySelector('.nav-tab[data-tab="dashboard"]');
+            target?.focus();
+        }
+    }
 }
 
 // Zamknij modal po kliknięciu poza zawartością - PRZENIESIONE DO DOMContentLoaded
@@ -1000,9 +1016,16 @@ function initModals() {
     document.querySelectorAll('.modal').forEach(modal => {
         modal.addEventListener('click', function(e) {
             if (e.target === this) {
-                this.classList.remove('active');
+                if (this.id === 'hiveDetailsModal') closeModal(this.id);
+                else this.classList.remove('active');
             }
         });
+    });
+    document.getElementById('hiveDetailsModal')?.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            closeModal('hiveDetailsModal');
+        }
     });
     
     // Inicjalizacja formularzy
@@ -1054,6 +1077,9 @@ function viewHiveDetails(hiveId) {
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
         AppState.openedHiveDetailsId = hive.hive_id;
+        if (!modal.contains?.(document.activeElement)) {
+            AppState.hiveDetailsOpener = document.activeElement;
+        }
         const motion = motionReading(hive.motion_detected);
         const swarm = swarmReading(hive.swarm_probability);
         const audio = audioReading(hive.audio_dominant_freq);
@@ -1076,8 +1102,8 @@ function viewHiveDetails(hiveId) {
         ).join(' ');
         modalContent.innerHTML = `
                 <div class="modal-header">
-                    <h2>🐝 Szczegóły ula ${escapeHtml(hiveId)}</h2>
-                    <button class="modal-close" onclick="closeModal('hiveDetailsModal')">&times;</button>
+                    <h2 id="hiveDetailsTitle" tabindex="-1">🐝 Szczegóły ula ${escapeHtml(hiveId)}</h2>
+                    <button type="button" class="modal-close" aria-label="Zamknij szczegóły ula" onclick="closeModal('hiveDetailsModal')">&times;</button>
                 </div>
                 ${coverageNote}
                 <p id="hiveDetailsReadNotice" role="status" class="form-group"></p>
@@ -1120,6 +1146,7 @@ function viewHiveDetails(hiveId) {
                 <button class="btn btn-primary" onclick="closeModal('hiveDetailsModal')" style="width: 100%;">Zamknij</button>
             `;
         modal.classList.add('active');
+        document.getElementById('hiveDetailsTitle')?.focus();
     } else {
         const reading = (value, decimals, unit) => Number.isFinite(value)
             ? `${formatSensorReading(value, decimals)} ${unit}` : '--';
