@@ -226,7 +226,9 @@ async function checkCollectorConnection() {
                 : 'API odpowiada, połączenie z kolektorem niepotwierdzone';
         }
     } catch (error) {
-        logMessage("warn", 'Brak połączenia z APIARY_COLLECTOR:', error.message);
+        const reason = typeof error?.message === 'string' && error.message.trim()
+            ? error.message : 'Brak szczegółów błędu';
+        logMessage("warn", 'Brak połączenia z APIARY_COLLECTOR:', reason);
     }
     
     // Brak połączenia nie uruchamia automatycznie danych demonstracyjnych.
