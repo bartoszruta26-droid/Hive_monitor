@@ -952,6 +952,12 @@ tests.push(['connection panel preserves the observed reason when the collector i
          'Usługa API jest niedostępna'],
         [async () => ({ ok: true, json: async () => ({ collector: 'connected', mode: 'demo' }) }),
          'API odpowiada, połączenie z kolektorem niepotwierdzone'],
+        [async () => ({ ok: true, json: async () => { throw new SyntaxError('invalid fixture'); } }),
+         'API odpowiedziało, ale nie udało się odczytać stanu kolektora'],
+        ...[null, [], 'not a health record'].map(data => [
+            async () => ({ ok: true, json: async () => data }),
+            'API odpowiedziało, ale nie udało się odczytać stanu kolektora',
+        ]),
         [async () => { throw new Error('test offline'); }, 'Brak połączenia z kolektorem'],
     ];
     try {
