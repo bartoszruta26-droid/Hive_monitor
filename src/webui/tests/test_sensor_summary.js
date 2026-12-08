@@ -1177,7 +1177,7 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
     elements.connectionStatus = { style: {}, classList: { toggle() {} } };
     try {
         vm.runInContext('AppState.lastHiveSnapshotReadAt = null; updateConnectionStatus(false)', sandbox);
-        assert.match(label.textContent, /Nie odebrano jeszcze odpowiedzi/);
+        assert.match(label.textContent, /Nie odebrano jeszcze listy uli nadającej się do odczytu/);
         assert.equal(time.hidden, true);
         assert.equal(time.textContent, '');
         assert.equal(attributes.has('datetime'), false);
@@ -1187,12 +1187,18 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
         assert.match(html, /id="hiveSnapshotReadTime"/);
         const first = label.textContent;
         const readAt = vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox);
-        assert.match(first, /Ostatnia odebrana odpowiedź z listą uli:/);
+        assert.match(first, /Ostatnia lista uli nadająca się do odczytu:/);
         assert.match(html, /<time id="hiveSnapshotReadDate" hidden><\/time>/);
         assert.equal(time.hidden, false);
         assert.equal(attributes.get('datetime'), readAt.toISOString());
         assert.equal(time.textContent, readAt.toLocaleString('pl-PL'));
         assert.match(elements.statusText.textContent, /Kolektor odpowiada: brak uli na liście/);
+        sandbox.fetch = async () => ({ ok: true, json: async () => ({ hives: { FICT: null } }) });
+        await vm.runInContext('fetchHiveData()', sandbox);
+        assert.equal(elements.statusText.textContent, 'Nie udało się odczytać żadnego rekordu ula');
+        assert.equal(label.textContent, first);
+        assert.equal(attributes.get('datetime'), readAt.toISOString());
+        assert.equal(vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox), readAt);
         sandbox.fetch = async () => ({ ok: false, status: 503, statusText: 'synthetic' });
         await vm.runInContext('refreshAllData()', sandbox);
         assert.match(elements.statusText.textContent, /Dane uli niedostępne/);

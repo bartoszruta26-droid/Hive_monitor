@@ -265,8 +265,8 @@ function updateConnectionStatus(connected) {
     const last = AppState.lastHiveSnapshotReadAt;
     if (readTimeLabel) {
         readTimeLabel.textContent = last === null
-            ? 'Nie odebrano jeszcze odpowiedzi z listą uli'
-            : 'Ostatnia odebrana odpowiedź z listą uli:';
+            ? 'Nie odebrano jeszcze listy uli nadającej się do odczytu'
+            : 'Ostatnia lista uli nadająca się do odczytu:';
     }
     if (readDate) {
         readDate.hidden = last === null;
