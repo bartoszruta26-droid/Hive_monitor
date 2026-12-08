@@ -951,12 +951,16 @@ function stopAutoRefresh() {
     refreshTimer = null;
     countdownInterval = null;
     nextRefreshAt = null;
+    renderRefreshCountdown();
 }
 
 function renderRefreshCountdown() {
-    if (nextRefreshAt === null) return;
     const label = document.getElementById('refreshTimer');
     if (!label) return;
+    if (nextRefreshAt === null) {
+        label.textContent = 'Automatyczne odświeżanie nieaktywne';
+        return;
+    }
     const remaining = Math.max(0, Math.ceil((nextRefreshAt - performance.now()) / 1000));
     label.textContent = `Odświeżanie za: ${remaining}s`;
 }

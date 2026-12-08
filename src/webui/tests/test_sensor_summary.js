@@ -1154,6 +1154,13 @@ tests.push(['countdown follows elapsed time when display ticks are delayed', () 
     assert.equal(label.textContent, 'Odświeżanie za: 10s');
     vm.runInContext('stopAutoRefresh()', scope);
     assert.equal(intervals.size, 0);
+    assert.equal(label.textContent, 'Automatyczne odświeżanie nieaktywne');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.match(html, /id="refreshTimer">Automatyczne odświeżanie nieaktywne<\/span>/);
+    tick();
+    assert.equal(label.textContent, 'Automatyczne odświeżanie nieaktywne');
+    vm.runInContext('startAutoRefresh()', scope);
+    assert.equal(label.textContent, 'Odświeżanie za: 10s');
 }]);
 
 tests.push(['header keeps the last successful hive-list read after a failed poll', async () => {
