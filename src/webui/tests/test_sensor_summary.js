@@ -294,7 +294,7 @@ tests.push(['details fallback distinguishes missing samples from actual zero rea
             card({ temperature: null, humidity: 101, weight: NaN });
             sandbox.lastAlert = null;
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
-            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nIndeks VOC: --\nRuch: --\nCzęstotliwość dźwięku: --\nSzacunek rojenia: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
+            assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=--, Wilgotność=--, Waga=--\nBateria: --\nIndeks VOC: --\nRuch: --\nCzęstotliwość dźwięku: --\nSzacunek rojenia: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu\nNie ma odczytów sensorów w tym rekordzie ula.");
             card({ temperature: 0, humidity: 0, weight: 0 });
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
             assert.equal(sandbox.lastAlert, "Szczegóły ula TEST: Temp=0.0 °C, Wilgotność=0.0 %RH, Waga=0.000 kg\nBateria: --\nIndeks VOC: --\nRuch: --\nCzęstotliwość dźwięku: --\nSzacunek rojenia: --\nStatus ula: NIEPOTWIERDZONY\nCzas rekordu ula: Brak znacznika czasu");
@@ -1461,6 +1461,26 @@ tests.push(['hive card distinguishes an empty sensor record from a valid zero or
     for (const record of [{ temp: 0 }, { motion: false }, { voc: 0 }]) {
         const html = await refresh({ VALID: record });
         assert.doesNotMatch(html, /Nie ma odczytów sensorów w tym rekordzie ula/);
+    }
+}]);
+
+tests.push(['text details explain records without readings while retaining verified zero and false', () => {
+    const modal = elements.hiveDetailsModal;
+    try {
+        elements.hiveDetailsModal = null;
+        for (const [data, unmeasured] of [
+            [{ online: false }, true],
+            [{ co2_available: false, co2_eq: 650 }, true],
+            [{ temperature: 0 }, false],
+            [{ motion_detected: false }, false],
+            [{ voc_idx: 0 }, false],
+        ]) {
+            card(data);
+            vm.runInContext("viewHiveDetails('TEST')", sandbox);
+            assert.equal(sandbox.lastAlert.includes('Nie ma odczytów sensorów w tym rekordzie ula'), unmeasured);
+        }
+    } finally {
+        elements.hiveDetailsModal = modal;
     }
 }]);
 
