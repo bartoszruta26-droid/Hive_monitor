@@ -1663,6 +1663,30 @@ tests.push(['open hive details mark their saved readings after failed and recove
     }
 }]);
 
+tests.push(['open details distinguish partial absence from absence in a complete snapshot', async () => {
+    const originalFetch = sandbox.fetch;
+    try {
+        const feed = async hives => {
+            sandbox.fetch = async () => ({ ok: true, json: async () => ({ hives }) });
+            await vm.runInContext('fetchHiveData()', sandbox);
+        };
+        await feed({ FICT: { temp: 0 } });
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        const shown = detailsContent.innerHTML;
+        const notice = elements.hiveDetailsReadNotice = { textContent: '' };
+        await feed({ OTHER: { temp: 3 }, INVALID: null });
+        assert.match(notice.textContent, /Niepełna odpowiedź: brak rekordu tego ula/);
+        await feed({});
+        assert.match(notice.textContent, /Pełna odpowiedź nie zawiera tego ula/);
+        assert.equal(detailsContent.innerHTML, shown);
+        await feed({ FICT: { temp: 0 } });
+        assert.match(notice.textContent, /Nadeszła nowsza odpowiedź/);
+    } finally {
+        sandbox.fetch = originalFetch;
+        delete elements.hiveDetailsReadNotice;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
