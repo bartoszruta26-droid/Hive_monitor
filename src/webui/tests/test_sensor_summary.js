@@ -1148,13 +1148,22 @@ tests.push(['countdown follows elapsed time when display ticks are delayed', () 
 
 tests.push(['header keeps the last successful hive-list read after a failed poll', async () => {
     const original = sandbox.fetch;
+    const attributes = new Map();
     const label = { textContent: '' };
+    const time = { textContent: '', hidden: false,
+        setAttribute(name, value) { attributes.set(name, value); },
+        removeAttribute(name) { attributes.delete(name); },
+    };
     elements.hiveSnapshotReadTime = label;
+    elements.hiveSnapshotReadDate = time;
     elements.statusText = {};
     elements.connectionStatus = { style: {}, classList: { toggle() {} } };
     try {
         vm.runInContext('AppState.lastHiveSnapshotReadAt = null; updateConnectionStatus(false)', sandbox);
         assert.match(label.textContent, /Nie odebrano jeszcze odpowiedzi/);
+        assert.equal(time.hidden, true);
+        assert.equal(time.textContent, '');
+        assert.equal(attributes.has('datetime'), false);
         sandbox.fetch = async () => ({ ok: true, json: async () => [] });
         await vm.runInContext('fetchHiveData()', sandbox);
         const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -1162,15 +1171,22 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
         const first = label.textContent;
         const readAt = vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox);
         assert.match(first, /Ostatnia odebrana odpowiedź z listą uli:/);
+        assert.match(html, /<time id="hiveSnapshotReadDate" hidden><\/time>/);
+        assert.equal(time.hidden, false);
+        assert.equal(attributes.get('datetime'), readAt.toISOString());
+        assert.equal(time.textContent, readAt.toLocaleString('pl-PL'));
         assert.match(elements.statusText.textContent, /Kolektor odpowiada: brak uli na liście/);
         sandbox.fetch = async () => ({ ok: false, status: 503, statusText: 'synthetic' });
         await vm.runInContext('refreshAllData()', sandbox);
         assert.match(elements.statusText.textContent, /Dane uli niedostępne/);
         assert.equal(label.textContent, first);
+        assert.equal(attributes.get('datetime'), readAt.toISOString());
+        assert.equal(time.textContent, readAt.toLocaleString('pl-PL'));
         assert.equal(vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox), readAt);
     } finally {
         sandbox.fetch = original;
         delete elements.hiveSnapshotReadTime;
+        delete elements.hiveSnapshotReadDate;
         delete elements.statusText;
         delete elements.connectionStatus;
     }
