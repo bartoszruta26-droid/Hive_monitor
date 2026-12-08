@@ -1564,6 +1564,38 @@ tests.push(['summary distinguishes a confirmed empty hive list from a read failu
     assert.doesNotMatch(elements.summaryCoverage.textContent, /nie zwrócił żadnego ula|Nie odebrano/);
 }]);
 
+tests.push(['each view uses one clock snapshot at the freshness boundary', () => {
+    const sampledAt = 1765000000000;
+    const freshness = vm.runInContext('CONFIG.hiveFreshnessSeconds', sandbox);
+    const boundary = sampledAt + freshness * 1000;
+    let reads = 0;
+    sandbox.Date = class extends Date {
+        static now() { return boundary + 1000 * reads++; }
+    };
+    try {
+        sandbox.hivesFixture = [{ id: 1, hive_id: 'TEST', is_online: true,
+            timestamp: sampledAt / 1000, temperature: 0 }];
+        vm.runInContext('AppState.hives = hivesFixture', sandbox);
+        for (const [run, readView] of [
+            ['renderDashboard()', () => elements.hiveCards.innerHTML],
+            ['renderSensorsTable()', () => elements.sensorsTable.innerHTML],
+            ["viewHiveDetails('TEST')", () => detailsContent.innerHTML],
+        ]) {
+            reads = 0;
+            vm.runInContext(run, sandbox);
+            const html = readView();
+            assert.match(html, /status-online/);
+            assert.doesNotMatch(html, /starszy odczyt/);
+            if (run === 'renderDashboard()') assert.equal(elements.onlineHives.textContent, 1);
+            vm.runInContext(run, sandbox);
+            assert.match(readView(), /status-offline/);
+            assert.match(readView(), /starszy odczyt/);
+        }
+    } finally {
+        delete sandbox.Date;
+    }
+}]);
+
 tests.push(['a re-render stops treating an expired cached sample as online', async () => {
     let now = 1765000000000;
     sandbox.Date = class extends Date { static now() { return now; } };

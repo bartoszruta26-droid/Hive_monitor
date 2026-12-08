@@ -472,19 +472,19 @@ function normalizeSampleTimestamp(value) {
         ? seconds : null;
 }
 
-function formatSampleTimestamp(value) {
+function formatSampleTimestamp(value, observedAt = Date.now() / 1000) {
     const seconds = normalizeSampleTimestamp(value);
     if (seconds === null) return 'Brak znacznika czasu';
     const display = new Date(seconds * 1000).toLocaleString('pl-PL');
-    const ageSeconds = Date.now() / 1000 - seconds;
+    const ageSeconds = observedAt - seconds;
     if (ageSeconds < 0) return `${display} (znacznik z przyszłości)`;
     if (ageSeconds > CONFIG.hiveFreshnessSeconds) return `${display} (starszy odczyt)`;
     return display;
 }
 
-function sampleTimestampMarkup(value) {
+function sampleTimestampMarkup(value, observedAt = Date.now() / 1000) {
     const seconds = normalizeSampleTimestamp(value);
-    const label = escapeHtml(formatSampleTimestamp(seconds));
+    const label = escapeHtml(formatSampleTimestamp(seconds, observedAt));
     if (seconds === null) return label;
     const iso = new Date(seconds * 1000).toISOString();
     return `<time datetime="${iso}">${label}</time>`;
@@ -516,6 +516,7 @@ function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
 const NO_USABLE_HIVE_RECORDS = 'Nie udało się odczytać żadnego rekordu ula';
 
 function renderDashboard() {
+    const observedAt = Date.now() / 1000;
     const hiveCardsContainer = document.getElementById('hiveCards');
     
     if (!hiveCardsContainer) {
@@ -544,7 +545,7 @@ function renderDashboard() {
                 </p>
             </div>
         `;
-        updateSummaryMetrics();
+        updateSummaryMetrics(observedAt);
         return;
     }
     
@@ -552,7 +553,7 @@ function renderDashboard() {
         ? '<p class="card" style="grid-column: 1/-1;">Niepełne dane z kolektora. Liczniki i podsumowanie obejmują tylko odczytane ule.</p>'
         : '';
     hiveCardsContainer.innerHTML = partialWarning + AppState.hives.map(hive => {
-        const { className: statusClass, label: statusText } = hiveConnectionStatus(hive);
+        const { className: statusClass, label: statusText } = hiveConnectionStatus(hive, observedAt);
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const audio = audioReading(hive.audio_dominant_freq);
         const motion = motionReading(hive.motion_detected);
@@ -603,7 +604,7 @@ function renderDashboard() {
                 
                 ${hasSensorReadings ? '' : '<p>Nie ma odczytów sensorów w tym rekordzie ula.</p>'}
                 <p style="margin-top: 0.5rem;">
-                    <strong>Znacznik rekordu:</strong> ${sampleTimestampMarkup(hive.timestamp)}
+                    <strong>Znacznik rekordu:</strong> ${sampleTimestampMarkup(hive.timestamp, observedAt)}
                 </p>
 
                 ${audio !== null || swarm !== null ? `
@@ -625,10 +626,10 @@ function renderDashboard() {
         `;
     }).join('');
     
-    updateSummaryMetrics();
+    updateSummaryMetrics(observedAt);
 }
 
-function updateSummaryMetrics() {
+function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const hives = AppState.hives || [];
     
     // Guard clauses for DOM elements
@@ -657,7 +658,6 @@ function updateSummaryMetrics() {
         .map(([label, count]) => `${label}: ${count}/${hives.length}`);
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
-    const observedAt = Date.now() / 1000;
     const unknownConnections = hives.filter(hive => isHiveConnectionUnconfirmed(hive, observedAt)).length;
     const staleRecords = hives.filter(hive => {
         const sampleTime = normalizeSampleTimestamp(hive.timestamp);
@@ -726,6 +726,7 @@ function updateSummaryMetrics() {
 // ZARZĄDZANIE SENSORAMI
 // ============================================================================
 function renderSensorsTable() {
+    const observedAt = Date.now() / 1000;
     const tbody = document.getElementById('sensorsTable');
     if (!tbody) return;
 
@@ -733,8 +734,8 @@ function renderSensorsTable() {
     let hivesWithoutReadings = 0;
     AppState.hives.forEach(hive => {
         const initialReadings = sensors.length;
-        const lastRead = sampleTimestampMarkup(hive.timestamp);
-        const status = hiveConnectionStatus(hive);
+        const lastRead = sampleTimestampMarkup(hive.timestamp, observedAt);
+        const status = hiveConnectionStatus(hive, observedAt);
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
         if (Number.isFinite(hive.weight)) sensors.push({ id: `WGT-${hive.hive_id}`, type: 'Waga', hive: hive.hive_id, value: `${hive.weight.toFixed(3)} kg`, status, lastRead });
@@ -1122,7 +1123,8 @@ function viewHiveDetails(hiveId) {
         return;
     }
     
-    const status = hiveConnectionStatus(hive);
+    const observedAt = Date.now() / 1000;
+    const status = hiveConnectionStatus(hive, observedAt);
     const partialCoverage = AppState.hiveSnapshotPartial === true;
     const modal = document.getElementById('hiveDetailsModal');
     const modalContent = modal?.querySelector('.modal-content');
@@ -1188,7 +1190,7 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <div class="form-group">
                     <label>Czas rekordu ula:</label>
-                    <p>${sampleTimestampMarkup(hive.timestamp)}</p>
+                    <p>${sampleTimestampMarkup(hive.timestamp, observedAt)}</p>
                 </div>
                 <div class="form-group">
                     <label>Dostępne odczyty:</label>
@@ -1216,7 +1218,7 @@ function viewHiveDetails(hiveId) {
         const swarm = swarmReading(hive.swarm_probability);
         const sensorNote = hiveHasSensorReadings(hive, co2, motion, audio, swarm)
             ? '' : '\nNie ma odczytów sensorów w tym rekordzie ula.';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}${co2Line}\nRuch: ${motion ?? '--'}\nCzęstotliwość dźwięku: ${audio ?? '--'}\nSzacunek rojenia: ${swarm ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}${sensorNote}`);
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}${co2Line}\nRuch: ${motion ?? '--'}\nCzęstotliwość dźwięku: ${audio ?? '--'}\nSzacunek rojenia: ${swarm ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp, observedAt)}${coverageNote}${sensorNote}`);
     }
 }
 
