@@ -809,11 +809,12 @@ tests.push(['sensor table and details identify future record timestamps without 
             else assert.doesNotMatch(html, /znacznik z przyszłości/);
             if (seconds === null) assert.match(html, /Brak znacznika czasu/);
         }
-        if (seconds === null) {
-            assert.doesNotMatch(elements.sensorsTable.innerHTML, /<time\b/);
-        } else {
-            const iso = new Date(seconds * 1000).toISOString();
-            assert.ok(elements.sensorsTable.innerHTML.includes('<time datetime="' + iso + '">'));
+        for (const html of [elements.sensorsTable.innerHTML, detailsContent.innerHTML]) {
+            if (seconds === null) assert.doesNotMatch(html, /<time\b/);
+            else {
+                const iso = new Date(seconds * 1000).toISOString();
+                assert.ok(html.includes('<time datetime="' + iso + '">'));
+            }
         }
         if (future) assert.match(detailsContent.innerHTML, /NIEPOTWIERDZONY/);
         if (!future && seconds !== null) assert.match(detailsContent.innerHTML, /ONLINE/);
@@ -824,11 +825,14 @@ tests.push(['dashboard distinguishes observed, future and missing record timesta
     const now = Math.floor(Date.now() / 1000);
     const past = card({ timestamp: now - 60, temperature: 0 });
     assert.match(past, /Znacznik rekordu:/);
+    assert.ok(past.includes('<time datetime="' + new Date((now - 60) * 1000).toISOString() + '">'));
     assert.doesNotMatch(past, /znacznik z przyszłości|Brak znacznika czasu/);
     const future = card({ timestamp: now + 3600, temperature: 0 });
     assert.match(future, /znacznik z przyszłości/);
     assert.match(future, /class="metric-value">0\.0</);
-    assert.match(card({ timestamp: null }), /Brak znacznika czasu/);
+    const missing = card({ timestamp: null });
+    assert.match(missing, /Brak znacznika czasu/);
+    assert.doesNotMatch(missing, /<time\b/);
 }]);
 
 tests.push(['details fallback retains the hive record time and connection status', async () => {

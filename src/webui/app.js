@@ -476,6 +476,14 @@ function formatSampleTimestamp(value) {
     return display;
 }
 
+function sampleTimestampMarkup(value) {
+    const seconds = normalizeSampleTimestamp(value);
+    const label = escapeHtml(formatSampleTimestamp(seconds));
+    if (seconds === null) return label;
+    const iso = new Date(seconds * 1000).toISOString();
+    return `<time datetime="${iso}">${label}</time>`;
+}
+
 function formatSensorReading(value, decimals) {
     return Number.isFinite(value) ? value.toFixed(decimals) : '--';
 }
@@ -583,7 +591,7 @@ function renderDashboard() {
                 
                 ${hasSensorReadings ? '' : '<p>Nie ma odczytów sensorów w tym rekordzie ula.</p>'}
                 <p style="margin-top: 0.5rem;">
-                    <strong>Znacznik rekordu:</strong> ${escapeHtml(formatSampleTimestamp(hive.timestamp))}
+                    <strong>Znacznik rekordu:</strong> ${sampleTimestampMarkup(hive.timestamp)}
                 </p>
 
                 ${audio !== null || swarm !== null ? `
@@ -712,11 +720,7 @@ function renderSensorsTable() {
     let hivesWithoutReadings = 0;
     AppState.hives.forEach(hive => {
         const initialReadings = sensors.length;
-        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
-        const label = escapeHtml(formatSampleTimestamp(sampleTime));
-        // Keep the collector's record time distinct from a missing timestamp.
-        const lastRead = sampleTime === null ? label
-            : `<time datetime="${new Date(sampleTime * 1000).toISOString()}">${label}</time>`;
+        const lastRead = sampleTimestampMarkup(hive.timestamp);
         const status = hiveConnectionStatus(hive);
         if (Number.isFinite(hive.temperature)) sensors.push({ id: `TEMP-${hive.hive_id}`, type: 'Temperatura', hive: hive.hive_id, value: `${hive.temperature.toFixed(1)} °C`, status, lastRead });
         if (normalizePercentage(hive.humidity) !== null) sensors.push({ id: `HUM-${hive.hive_id}`, type: 'Wilgotność', hive: hive.hive_id, value: `${hive.humidity.toFixed(1)} %RH`, status, lastRead });
@@ -1164,7 +1168,7 @@ function viewHiveDetails(hiveId) {
                 </div>
                 <div class="form-group">
                     <label>Czas rekordu ula:</label>
-                    <p>${formatSampleTimestamp(hive.timestamp)}</p>
+                    <p>${sampleTimestampMarkup(hive.timestamp)}</p>
                 </div>
                 <div class="form-group">
                     <label>Dostępne odczyty:</label>
