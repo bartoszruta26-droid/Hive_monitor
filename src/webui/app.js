@@ -634,6 +634,7 @@ function updateSummaryMetrics() {
     const freshTempAlertCount = alerts - staleTempAlertCount - unconfirmedTempAlertCount;
     const coverageMessage = !hasSnapshot ? (AppState.hiveSnapshotReadFailed
         ? 'Nie odebrano danych do podsumowania.' : 'Oczekiwanie na dane kolektora.') : [
+        hives.length === 0 ? 'Kolektor nie zwrócił żadnego ula.' : '',
         AppState.hiveSnapshotPartial === true ? 'Podsumowanie obejmuje tylko odebrane rekordy uli.' : '',
         unknownConnections ? `Ule bez potwierdzonego statusu: ${unknownConnections}.` : '',
         hives.length > 0 && !hasSummaryReadings

@@ -742,7 +742,8 @@ tests.push(['summary explains partial aggregation and clears warning after a com
     assert.match(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
     assert.equal(elements.avgTemp.textContent, '0.0');
     await refresh({ hives: {} });
-    assert.equal(elements.summaryCoverage.textContent, '');
+    assert.equal(elements.summaryCoverage.textContent, 'Kolektor nie zwrócił żadnego ula.');
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /tylko odebrane rekordy/);
     assert.equal(elements.totalHives.textContent, 0);
     await refresh(null);
     assert.match(elements.summaryCoverage.textContent, /nie odebrano/i);
@@ -1510,6 +1511,24 @@ tests.push(['sensor table exposes its scope and distinguishes missing readings f
     assert.match(table, /aria-describedby="sensorTableScope"/);
     assert.match(section, /<h2[^>]*id="sensorTableTitle"[^>]*>.*Stan sensorów<\/h2>/);
     assert.match(section, /id="sensorTableScope"[^>]*>[^<]*Brak wiersza nie oznacza zera/);
+}]);
+
+tests.push(['summary distinguishes a confirmed empty hive list from a read failure or zero', async () => {
+    const refresh = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('updateSummaryMetrics()', sandbox);
+    };
+    await refresh({ hives: {} });
+    assert.equal(elements.totalHives.textContent, 0);
+    assert.equal(elements.summaryCoverage.textContent, 'Kolektor nie zwrócił żadnego ula.');
+    await refresh({ unexpected: true });
+    assert.equal(elements.totalHives.textContent, '--');
+    assert.match(elements.summaryCoverage.textContent, /Nie odebrano danych/);
+    await refresh({ hives: { ZERO: { temp: 0, last_seen: Math.floor(Date.now() / 1000), online: true } } });
+    assert.equal(elements.totalHives.textContent, 1);
+    assert.equal(elements.avgTemp.textContent, '0.0');
+    assert.doesNotMatch(elements.summaryCoverage.textContent, /nie zwrócił żadnego ula|Nie odebrano/);
 }]);
 
 async function main() {
