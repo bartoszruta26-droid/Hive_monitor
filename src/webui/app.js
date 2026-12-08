@@ -1021,10 +1021,24 @@ function initModals() {
             }
         });
     });
-    document.getElementById('hiveDetailsModal')?.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+    const details = document.getElementById('hiveDetailsModal');
+    details?.addEventListener('keydown', event => {
+        if (!details.classList.contains('active') || event.defaultPrevented) return;
+        if (event.key === 'Escape') {
             event.preventDefault();
             closeModal('hiveDetailsModal');
+        } else if (event.key === 'Tab') {
+            // The read-only details have only the two close controls in the tab order.
+            const buttons = details.querySelectorAll('button:not([disabled])');
+            if (!buttons.length) return;
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            const active = document.activeElement;
+            const onButton = Array.from(buttons).includes(active);
+            if (!onButton || active === (event.shiftKey ? first : last)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+            }
         }
     });
     
