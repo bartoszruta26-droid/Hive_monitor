@@ -52,6 +52,7 @@ const CONFIG = {
 const AppState = {
     hives: [],
     hiveSnapshotAvailable: false,
+    openedHiveDetailsId: null,
     hiveSnapshotReadFailed: false,
     hiveSnapshotPartial: false,
     sensors: [],
@@ -242,9 +243,17 @@ function updateConnectionStatus(connected) {
     // Open details are a fixed snapshot. Do not remake the modal or steal focus.
     const notice = document.getElementById('hiveDetailsReadNotice');
     if (notice) {
-        const message = connected
-            ? 'Nadeszła nowsza odpowiedź kolektora. Otwórz szczegóły ponownie, aby sprawdzić najnowsze dane.'
-            : 'Nie udało się odświeżyć danych uli. Poniżej są odczyty z chwili otwarcia szczegółów.';
+        let message;
+        if (!connected) {
+            message = 'Nie udało się odświeżyć danych uli. Poniżej są odczyty z chwili otwarcia szczegółów.';
+        } else if (AppState.openedHiveDetailsId !== null &&
+                   !AppState.hives.some(hive => hive.hive_id === AppState.openedHiveDetailsId)) {
+            message = AppState.hiveSnapshotPartial
+                ? 'Niepełna odpowiedź: brak rekordu tego ula. Poniżej są odczyty z chwili otwarcia.'
+                : 'Pełna odpowiedź nie zawiera tego ula. Poniżej są odczyty z chwili otwarcia.';
+        } else {
+            message = 'Nadeszła nowsza odpowiedź kolektora. Otwórz szczegóły ponownie, aby sprawdzić najnowsze dane.';
+        }
         if (notice.textContent !== message) notice.textContent = message;
     }
     const readTime = document.getElementById('hiveSnapshotReadTime');
@@ -1044,6 +1053,7 @@ function viewHiveDetails(hiveId) {
     const modal = document.getElementById('hiveDetailsModal');
     const modalContent = modal?.querySelector('.modal-content');
     if (modalContent) {
+        AppState.openedHiveDetailsId = hive.hive_id;
         const motion = motionReading(hive.motion_detected);
         const swarm = swarmReading(hive.swarm_probability);
         const audio = audioReading(hive.audio_dominant_freq);
