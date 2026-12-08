@@ -506,10 +506,7 @@ function renderDashboard() {
         
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
         const co2Text = co2 ?? 'brak odczytu';
-        const hasSensorReadings = [hive.temperature, hive.weight, hive.voc_idx].some(Number.isFinite)
-            || normalizePercentage(hive.humidity) !== null
-            || normalizePercentage(hive.battery_level) !== null
-            || [co2, motion, audio, swarm].some(reading => reading !== null);
+        const hasSensorReadings = hiveHasSensorReadings(hive, co2, motion, audio, swarm);
 
         return `
             <div class="card">
@@ -1003,6 +1000,13 @@ function initEffectorForm() {
         });
     }
 }
+function hiveHasSensorReadings(hive, co2, motion, audio, swarm) {
+    return [hive.temperature, hive.weight, hive.voc_idx].some(Number.isFinite)
+        || normalizePercentage(hive.humidity) !== null
+        || normalizePercentage(hive.battery_level) !== null
+        || [co2, motion, audio, swarm].some(reading => reading !== null);
+}
+
 function viewHiveDetails(hiveId) {
     const hive = AppState.hives.find(h => h.hive_id === hiveId);
     if (!hive) {
@@ -1099,7 +1103,12 @@ function viewHiveDetails(hiveId) {
         const co2Line = co2 === null ? '' : `\nCO₂: ${co2}`;
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
-        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}${co2Line}\nRuch: ${motionReading(hive.motion_detected) ?? '--'}\nCzęstotliwość dźwięku: ${audioReading(hive.audio_dominant_freq) ?? '--'}\nSzacunek rojenia: ${swarmReading(hive.swarm_probability) ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}`);
+        const motion = motionReading(hive.motion_detected);
+        const audio = audioReading(hive.audio_dominant_freq);
+        const swarm = swarmReading(hive.swarm_probability);
+        const sensorNote = hiveHasSensorReadings(hive, co2, motion, audio, swarm)
+            ? '' : '\nNie ma odczytów sensorów w tym rekordzie ula.';
+        alert(`Szczegóły ula ${hiveId}: Temp=${temperature}, Wilgotność=${humidity}, Waga=${weight}\nBateria: ${batteryText}\nIndeks VOC: ${vocText}${co2Line}\nRuch: ${motion ?? '--'}\nCzęstotliwość dźwięku: ${audio ?? '--'}\nSzacunek rojenia: ${swarm ?? '--'}\nStatus ula: ${status.label}\nCzas rekordu ula: ${formatSampleTimestamp(hive.timestamp)}${coverageNote}${sensorNote}`);
     }
 }
 
