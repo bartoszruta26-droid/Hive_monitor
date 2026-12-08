@@ -1695,6 +1695,8 @@ tests.push(['hive details move focus inside and return it without relying on a r
     const control = name => ({ isConnected: true, focus() { calls.push(name); doc.activeElement = this; } });
     const opener = control('opener');
     const heading = control('heading');
+    const first = control('first closing button');
+    const last = control('last closing button');
     const fallback = control('dashboard');
     const listeners = {};
     elements.hiveDetailsTitle = heading;
@@ -1703,7 +1705,8 @@ tests.push(['hive details move focus inside and return it without relying on a r
     doc.querySelector = () => fallback;
     elements.hiveDetailsModal = {
         querySelector: modal.querySelector,
-        contains: el => el === heading,
+        contains: el => [heading, first, last].includes(el),
+        querySelectorAll: selector => selector === 'button:not([disabled])' ? [first, last] : [],
         classList: {
             add() { open = true; },
             remove() { open = false; },
@@ -1719,6 +1722,25 @@ tests.push(['hive details move focus inside and return it without relying on a r
         assert.match(detailsContent.innerHTML, /<h2 id="hiveDetailsTitle" tabindex="-1">/);
         assert.match(detailsContent.innerHTML, /aria-label="Zamknij szczegóły ula"/);
         assert.deepEqual(calls, ['heading']);
+        const tab = shiftKey => ({
+            key: 'Tab', shiftKey, preventDefault() { this.defaultPrevented = true; },
+        });
+        const fromHeading = tab(true);
+        listeners.keydown(fromHeading);
+        assert.equal(fromHeading.defaultPrevented, true);
+        assert.equal(doc.activeElement, last);
+        const wrapForward = tab(false);
+        listeners.keydown(wrapForward);
+        assert.equal(wrapForward.defaultPrevented, true);
+        assert.equal(doc.activeElement, first);
+        const normalForward = tab(false);
+        listeners.keydown(normalForward);
+        assert.equal(normalForward.defaultPrevented, undefined);
+        const wrapBackward = tab(true);
+        listeners.keydown(wrapBackward);
+        assert.equal(wrapBackward.defaultPrevented, true);
+        assert.equal(doc.activeElement, last);
+        calls.splice(1);
         const key = { key: 'Escape', preventDefault() { this.defaultPrevented = true; } };
         listeners.keydown(key);
         assert.equal(key.defaultPrevented, true);
