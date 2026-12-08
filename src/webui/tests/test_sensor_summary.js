@@ -1707,6 +1707,10 @@ tests.push(['open details distinguish partial absence from absence in a complete
         vm.runInContext("viewHiveDetails('FICT')", sandbox);
         const shown = detailsContent.innerHTML;
         const notice = elements.hiveDetailsReadNotice = { textContent: '' };
+        await feed({ INVALID: null });
+        assert.match(notice.textContent, /Nie udało się odczytać żadnego rekordu ula/);
+        assert.match(notice.textContent, /odczyty z chwili otwarcia/);
+        assert.equal(detailsContent.innerHTML, shown);
         await feed({ OTHER: { temp: 3 }, INVALID: null });
         assert.match(notice.textContent, /Niepełna odpowiedź: brak rekordu tego ula/);
         await feed({});

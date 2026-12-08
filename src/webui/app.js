@@ -247,7 +247,9 @@ function updateConnectionStatus(connected) {
     if (notice) {
         let message;
         if (!connected) {
-            message = 'Nie udało się odświeżyć danych uli. Poniżej są odczyty z chwili otwarcia szczegółów.';
+            message = AppState.hiveSnapshotNoUsableRecords
+                ? `${NO_USABLE_HIVE_RECORDS}. Poniżej są odczyty z chwili otwarcia szczegółów.`
+                : 'Nie udało się odświeżyć danych uli. Poniżej są odczyty z chwili otwarcia szczegółów.';
         } else if (AppState.openedHiveDetailsId !== null &&
                    !AppState.hives.some(hive => hive.hive_id === AppState.openedHiveDetailsId)) {
             message = AppState.hiveSnapshotPartial
