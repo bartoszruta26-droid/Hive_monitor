@@ -1502,6 +1502,16 @@ tests.push(['sensor coverage counts all received hives without readings even whe
     assert.match(html, /Brak uli w kolektorze/);
 }]);
 
+tests.push(['sensor table exposes its scope and distinguishes missing readings from zero', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const section = html.split('<div id="sensors"', 2)[1].split('<tbody id="sensorsTable"', 1)[0];
+    const table = section.match(/<table[^>]*>/)?.[0] ?? '';
+    assert.match(table, /aria-labelledby="sensorTableTitle"/);
+    assert.match(table, /aria-describedby="sensorTableScope"/);
+    assert.match(section, /<h2[^>]*id="sensorTableTitle"[^>]*>.*Stan sensorów<\/h2>/);
+    assert.match(section, /id="sensorTableScope"[^>]*>[^<]*Brak wiersza nie oznacza zera/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
