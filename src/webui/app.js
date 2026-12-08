@@ -281,7 +281,7 @@ function updateConnectionStatus(connected) {
     indicator.classList.toggle('disconnected', !connected);
     indicator.style.backgroundColor = '';
     const statusMessage = !connected
-        ? 'Dane uli niedostępne'
+        ? (AppState.hiveSnapshotNoUsableRecords ? NO_USABLE_HIVE_RECORDS : 'Dane uli niedostępne')
         : AppState.hives.length === 0
             ? 'Kolektor odpowiada: brak uli na liście'
             : AppState.hiveSnapshotPartial
