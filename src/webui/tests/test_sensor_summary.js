@@ -1554,6 +1554,32 @@ tests.push(['a re-render stops treating an expired cached sample as online', asy
     }
 }]);
 
+
+tests.push(['a cached online sample is unconfirmed after the local clock moves behind it', async () => {
+    const sampledAt = 1765000000000;
+    let now = sampledAt;
+    sandbox.Date = class extends Date { static now() { return now; } };
+    try {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0, online: true, last_seen: sampledAt / 1000 } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        const views = () => {
+            vm.runInContext('renderDashboard(); renderSensorsTable()', sandbox);
+            return [elements.hiveCards.innerHTML, elements.sensorsTable.innerHTML];
+        };
+        assert.ok(views().every(html => html.includes('status-online')));
+        now -= 1000;
+        assert.ok(views().every(html => html.includes('NIEPOTWIERDZONY')));
+        assert.equal(elements.onlineHives.textContent, 0);
+        assert.match(elements.summaryCoverage.textContent, /Ule bez potwierdzonego statusu: 1/);
+        assert.equal(elements.avgTemp.textContent, '0.0');
+        now = sampledAt;
+        assert.ok(views().every(html => html.includes('status-online')));
+        assert.equal(elements.onlineHives.textContent, 1);
+    } finally {
+        delete sandbox.Date;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
