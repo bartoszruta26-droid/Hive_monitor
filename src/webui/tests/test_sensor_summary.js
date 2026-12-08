@@ -1846,8 +1846,17 @@ tests.push(['connection live region changes only when the collector state change
 
 tests.push(['an unusable snapshot is distinguished from an empty apiary and a missing response', async () => {
     const saved = sandbox.apiFixture;
+    const savedStatus = elements.statusText;
+    const savedIndicator = elements.connectionStatus;
+    const labels = [];
+    let label = '';
+    elements.statusText = {
+        get textContent() { return label; },
+        set textContent(value) { labels.push(value); label = value; },
+    };
+    elements.connectionStatus = { classList: { toggle() {} }, style: {} };
     try {
-        for (const [hives, expectedCount] of [[{ INVALID: null }, '--'], [{}, 0], [{ INVALID: null }, '--'], [null, '--']]) {
+        for (const [hives, expectedCount] of [[{ INVALID: null }, '--'], [{ INVALID: null }, '--'], [{}, 0], [{ INVALID: null }, '--'], [null, '--']]) {
             sandbox.apiFixture = hives === null ? null : { hives };
             await vm.runInContext('fetchHiveData()', sandbox);
             vm.runInContext('renderDashboard(); renderSensorsTable()', sandbox);
@@ -1868,8 +1877,18 @@ tests.push(['an unusable snapshot is distinguished from an empty apiary and a mi
                 }
             }
         }
+        assert.deepEqual(labels, [
+            'Nie udało się odczytać żadnego rekordu ula',
+            'Kolektor odpowiada: brak uli na liście',
+            'Nie udało się odczytać żadnego rekordu ula',
+            'Dane uli niedostępne',
+        ]);
     } finally {
         sandbox.apiFixture = saved;
+        if (savedStatus === undefined) delete elements.statusText;
+        else elements.statusText = savedStatus;
+        if (savedIndicator === undefined) delete elements.connectionStatus;
+        else elements.connectionStatus = savedIndicator;
     }
 }]);
 
