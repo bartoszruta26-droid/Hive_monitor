@@ -455,11 +455,14 @@ function isHiveConnectionUnconfirmed(hive) {
     return hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean';
 }
 
-function hiveConnectionStatus(hive) {
+function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
     if (isHiveConnectionUnconfirmed(hive)) {
         return { className: 'status-warning', label: 'NIEPOTWIERDZONY' };
     }
-    return hive.is_online
+    // A cached record can age out between the collector read and a later render.
+    const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+    const expired = sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
+    return hive.is_online && !expired
         ? { className: 'status-online', label: 'ONLINE' }
         : { className: 'status-offline', label: 'OFFLINE' };
 }
@@ -654,7 +657,7 @@ function updateSummaryMetrics() {
         coverageEl.textContent = coverageMessage;
     }
     totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
-    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => h.is_online === true && !isHiveConnectionUnconfirmed(h)).length : '--';
+    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => hiveConnectionStatus(h, observedAt).className === 'status-online').length : '--';
     
     const sum = values => values.reduce((total, value) => total + value, 0);
     const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';

@@ -1531,6 +1531,29 @@ tests.push(['summary distinguishes a confirmed empty hive list from a read failu
     assert.doesNotMatch(elements.summaryCoverage.textContent, /nie zwrócił żadnego ula|Nie odebrano/);
 }]);
 
+tests.push(['a re-render stops treating an expired cached sample as online', async () => {
+    let now = 1765000000000;
+    sandbox.Date = class extends Date { static now() { return now; } };
+    try {
+        sandbox.apiFixture = { hives: { FICT: { temp: 0, online: true, last_seen: now / 1000 } } };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        const freshness = vm.runInContext('CONFIG.hiveFreshnessSeconds', sandbox);
+        const views = () => {
+            vm.runInContext('renderDashboard(); renderSensorsTable()', sandbox);
+            return [elements.hiveCards.innerHTML, elements.sensorsTable.innerHTML];
+        };
+        now += 1000 * freshness;
+        assert.ok(views().every(html => html.includes('status-online')));
+        assert.equal(elements.onlineHives.textContent, 1);
+        now += 1000;
+        assert.ok(views().every(html => html.includes('status-offline')));
+        assert.equal(elements.onlineHives.textContent, 0);
+        assert.equal(elements.avgTemp.textContent, '0.0');
+    } finally {
+        delete sandbox.Date;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
