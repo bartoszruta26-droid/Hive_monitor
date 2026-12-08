@@ -1799,6 +1799,44 @@ tests.push(['hive details move focus inside and return it without relying on a r
     }
 }]);
 
+tests.push(['connection live region changes only when the collector state changes', () => {
+    const savedText = elements.statusText;
+    const savedIndicator = elements.connectionStatus;
+    const updates = [];
+    let label = 'Sprawdzanie połączenia…';
+    elements.statusText = {
+        get textContent() { return label; },
+        set textContent(value) { updates.push(value); label = value; },
+    };
+    elements.connectionStatus = { classList: { toggle() {} }, style: {} };
+    try {
+        vm.runInContext(`
+            AppState.hives = [{ hive_id: 'FICT' }];
+            AppState.hiveSnapshotPartial = false;
+            updateConnectionStatus(true);
+            updateConnectionStatus(true);
+            AppState.hiveSnapshotPartial = true;
+            updateConnectionStatus(true);
+            updateConnectionStatus(true);
+            updateConnectionStatus(false);
+            updateConnectionStatus(false);
+            AppState.hives = [];
+            AppState.hiveSnapshotPartial = false;
+            updateConnectionStatus(true);
+            updateConnectionStatus(true);
+        `, sandbox);
+        assert.deepEqual(updates, [
+            'Odebrano dane uli', 'Odebrano niepełne dane uli',
+            'Dane uli niedostępne', 'Kolektor odpowiada: brak uli na liście',
+        ]);
+    } finally {
+        if (savedText === undefined) delete elements.statusText;
+        else elements.statusText = savedText;
+        if (savedIndicator === undefined) delete elements.connectionStatus;
+        else elements.connectionStatus = savedIndicator;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
