@@ -239,6 +239,14 @@ async function checkCollectorConnection() {
 }
 
 function updateConnectionStatus(connected) {
+    // Open details are a fixed snapshot. Do not remake the modal or steal focus.
+    const notice = document.getElementById('hiveDetailsReadNotice');
+    if (notice) {
+        const message = connected
+            ? 'Nadeszła nowsza odpowiedź kolektora. Otwórz szczegóły ponownie, aby sprawdzić najnowsze dane.'
+            : 'Nie udało się odświeżyć danych uli. Poniżej są odczyty z chwili otwarcia szczegółów.';
+        if (notice.textContent !== message) notice.textContent = message;
+    }
     const readTime = document.getElementById('hiveSnapshotReadTime');
     if (readTime) {
         const last = AppState.lastHiveSnapshotReadAt;
@@ -1062,6 +1070,7 @@ function viewHiveDetails(hiveId) {
                     <button class="modal-close" onclick="closeModal('hiveDetailsModal')">&times;</button>
                 </div>
                 ${coverageNote}
+                <p id="hiveDetailsReadNotice" role="status" class="form-group"></p>
                 <div class="metric-grid" style="margin-bottom: 1rem;">
                     <div class="metric-item">
                         <div class="metric-value">${formatSensorReading(hive.temperature, 1)}</div>
