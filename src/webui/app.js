@@ -257,12 +257,19 @@ function updateConnectionStatus(connected) {
         }
         if (notice.textContent !== message) notice.textContent = message;
     }
-    const readTime = document.getElementById('hiveSnapshotReadTime');
-    if (readTime) {
-        const last = AppState.lastHiveSnapshotReadAt;
-        readTime.textContent = last === null
+    const readTimeLabel = document.getElementById('hiveSnapshotReadTime');
+    const readDate = document.getElementById('hiveSnapshotReadDate');
+    const last = AppState.lastHiveSnapshotReadAt;
+    if (readTimeLabel) {
+        readTimeLabel.textContent = last === null
             ? 'Nie odebrano jeszcze odpowiedzi z listą uli'
-            : `Ostatnia odebrana odpowiedź z listą uli: ${last.toLocaleString('pl-PL')}`;
+            : 'Ostatnia odebrana odpowiedź z listą uli:';
+    }
+    if (readDate) {
+        readDate.hidden = last === null;
+        readDate.textContent = last === null ? '' : last.toLocaleString('pl-PL');
+        if (last === null) readDate.removeAttribute('datetime');
+        else readDate.setAttribute('datetime', last.toISOString());
     }
     const indicator = document.getElementById('connectionStatus');
     const statusText = document.getElementById('statusText');
