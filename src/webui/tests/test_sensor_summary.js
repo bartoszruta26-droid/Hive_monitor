@@ -1484,6 +1484,24 @@ tests.push(['text details explain records without readings while retaining verif
     }
 }]);
 
+tests.push(['sensor coverage counts all received hives without readings even when table has no measurements', async () => {
+    const refresh = async hives => {
+        sandbox.apiFixture = { hives };
+        await vm.runInContext('fetchHiveData()', sandbox);
+        vm.runInContext('renderSensorsTable()', sandbox);
+        return elements.sensorsTable.innerHTML;
+    };
+    let html = await refresh({ FIRST: { online: false }, SECOND: { hum: 130 }, INVALID: null });
+    assert.match(html, /Bez odczytów sensorów: 2 z 2 odebranych uli/);
+    assert.match(html, /Niepełne dane z kolektora/);
+    assert.match(html, /Brak odczytów sensorów w odebranej części danych/);
+    html = await refresh({ FIRST: { online: false } });
+    assert.match(html, /Bez odczytów sensorów: 1 z 1 odebranych uli/);
+    html = await refresh({});
+    assert.doesNotMatch(html, /Bez odczytów sensorów/);
+    assert.match(html, /Brak uli w kolektorze/);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

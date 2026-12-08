@@ -698,6 +698,9 @@ function renderSensorsTable() {
     const warningRow = partial
         ? '<tr><td colspan="6">Niepełne dane z kolektora. Tabela obejmuje tylko odczytane ule.</td></tr>'
         : '';
+    const coverageRow = hivesWithoutReadings > 0
+        ? `<tr><td colspan="6">Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.</td></tr>`
+        : '';
     if (sensors.length === 0) {
         const message = AppState.hives.length > 0
             ? (partial ? 'Brak odczytów sensorów w odebranej części danych' : 'Brak rzeczywistych odczytów sensorów')
@@ -706,13 +709,10 @@ function renderSensorsTable() {
                 : AppState.hiveSnapshotReadFailed
                     ? 'Nie udało się odczytać danych z kolektora'
                     : 'Oczekiwanie na dane kolektora';
-        tbody.innerHTML = warningRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
+        tbody.innerHTML = warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
 
-    const coverageRow = hivesWithoutReadings > 0
-        ? `<tr><td colspan="6">Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.</td></tr>`
-        : '';
     tbody.innerHTML = warningRow + coverageRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
