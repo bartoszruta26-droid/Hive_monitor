@@ -997,10 +997,12 @@ function closeModal(modalId) {
         AppState.hiveDetailsOpener = null;
         AppState.openedHiveDetailsId = null;
         if (restoreFocus) {
-            // Polling can replace the opener while the details remain visible.
-            const target = opener?.isConnected ? opener
-                : document.querySelector('.nav-tab[data-tab="dashboard"]');
-            target?.focus();
+            // A re-render can remove the opener, and a connected control
+            // can still reject focus (for example, once it is disabled).
+            if (opener?.isConnected && opener !== document.body) opener.focus?.();
+            if (!opener || opener === document.body || document.activeElement !== opener) {
+                document.querySelector('.nav-tab[data-tab="dashboard"]')?.focus();
+            }
         }
     }
 }
