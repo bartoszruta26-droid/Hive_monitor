@@ -224,7 +224,8 @@ async function checkCollectorConnection() {
         const collectorConnected = hasHealthObject && data.collector === 'connected' && data.mode === 'live';
 
         if (collectorConnected) {
-            statusEl.textContent = '✅ Połączono z kolektorem';
+            const label = '✅ Połączono z kolektorem';
+            if (statusEl.textContent !== label) statusEl.textContent = label;
             statusEl.style.color = '#28a745';
             progressEl.style.width = '100%';
             return true;
@@ -242,7 +243,8 @@ async function checkCollectorConnection() {
     }
     
     // Brak połączenia nie uruchamia automatycznie danych demonstracyjnych.
-    statusEl.textContent = `⚠️ ${failureLabel}`;
+    const label = `⚠️ ${failureLabel}`;
+    if (statusEl.textContent !== label) statusEl.textContent = label;
     statusEl.style.color = '#fd7e14';
     progressEl.style.width = '30%';
     return false;

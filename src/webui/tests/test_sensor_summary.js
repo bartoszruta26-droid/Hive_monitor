@@ -2439,6 +2439,42 @@ tests.push(['refresh handles missing rejection details and releases its busy sta
     assert.equal(vm.runInContext('AppState.isRefreshing', scope), false);
 }]);
 
+
+tests.push(['collector status announces transitions but not identical health polls', async () => {
+    const saved = sandbox.fetch;
+    const writes = [];
+    let label = '', data = {collector: 'connected', mode: 'live'};
+    const markup = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.match(markup, /id="collectorStatus" role="status"/);
+    elements.collectorStatus = {
+        style: {},
+        get textContent() { return label; },
+        set textContent(value) { label = value; writes.push(value); },
+    };
+    elements.connectionProgress = {style: {}};
+    sandbox.fetch = async () => ({ok: true, json: async () => data});
+    try {
+        const poll = () => vm.runInContext('checkCollectorConnection()', sandbox);
+        assert.equal(await poll(), true);
+        assert.equal(await poll(), true);
+        assert.equal(writes.length, 1);
+        assert.match(writes[0], /Połączono/);
+        data = {collector: 'disconnected'};
+        assert.equal(await poll(), false);
+        assert.equal(await poll(), false);
+        assert.equal(writes.length, 2);
+        assert.match(writes[1], /kolektor jest odłączony/);
+        data = {collector: 'connected', mode: 'live'};
+        assert.equal(await poll(), true);
+        assert.equal(writes.length, 3);
+        assert.match(writes[2], /Połączono/);
+    } finally {
+        sandbox.fetch = saved;
+        delete elements.collectorStatus;
+        delete elements.connectionProgress;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
