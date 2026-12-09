@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const ids = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity',
     'totalWeight', 'alertsCount', 'hiveCards', 'sensorsTable', 'summaryCoverage'];
 const elements = Object.fromEntries(ids.map(id => [id, { style: {} }]));
+elements.sensorsTable.setAttribute = function (name, value) { this[name] = value; };
 const detailsContent = { innerHTML: '' };
 elements.hiveDetailsModal = {
     querySelector(selector) { return selector === '.modal-content' ? detailsContent : null; },
@@ -2178,6 +2179,50 @@ tests.push(['sensor table retains rows across identical polls but replaces chang
         assert.match(elements.sensorsTable.innerHTML, /Brak uli w kolektorze/);
     } finally {
         elements.sensorsTable = saved;
+    }
+}]);
+
+tests.push(['sensor table busy follows its snapshot rather than the collector health request', async () => {
+    const savedFetch = sandbox.fetch;
+    const savedCollector = elements.collectorStatus;
+    const savedProgress = elements.connectionProgress;
+    elements.collectorStatus = {style: {}};
+    elements.connectionProgress = {style: {}};
+    let resolveSnapshot, resolveHealth;
+    const snapshot = new Promise(resolve => { resolveSnapshot = resolve; });
+    const health = new Promise(resolve => { resolveHealth = resolve; });
+    const sensorRows = elements.sensorsTable;
+    try {
+        sandbox.fetch = url => url.includes('endpoint=health') ? health : snapshot;
+        const refreshing = vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(sensorRows['aria-busy'], 'true');
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(sensorRows['aria-busy'], 'true');
+        resolveSnapshot({ok: true, json: async () => ({hives: {H1: {temp: 0}}})});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(sensorRows['aria-busy'], 'false');
+        assert.match(sensorRows.innerHTML, /0[.]0 °C/);
+        assert.equal(vm.runInContext('AppState.isRefreshing', sandbox), true);
+        resolveHealth({ok: true, json: async () => ({collector: 'connected', mode: 'live'})});
+        await refreshing;
+
+        sandbox.fetch = async url => {
+            if (url.includes('endpoint=health')) return {ok: true, json: async () => ({})};
+            throw new Error('synthetic unavailable snapshot');
+        };
+        const failed = vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(sensorRows['aria-busy'], 'true');
+        await failed;
+        assert.equal(sensorRows['aria-busy'], 'false');
+        assert.match(sensorRows.innerHTML, /Nie udało się odczytać danych/);
+    } finally {
+        resolveSnapshot({ok: true, json: async () => ({hives: {}})});
+        resolveHealth({ok: true, json: async () => ({})});
+        sandbox.fetch = savedFetch;
+        if (savedCollector === undefined) delete elements.collectorStatus;
+        else elements.collectorStatus = savedCollector;
+        if (savedProgress === undefined) delete elements.connectionProgress;
+        else elements.connectionProgress = savedProgress;
     }
 }]);
 

@@ -1036,6 +1036,8 @@ function renderRefreshCountdown() {
 async function refreshAllData() {
     if (AppState.isRefreshing) return;
     AppState.isRefreshing = true;
+    const sensorRows = document.getElementById('sensorsTable');
+    sensorRows?.setAttribute('aria-busy', 'true');
     const health = checkCollectorConnection().catch(error => {
         logMessage("warn", "Błąd odświeżania stanu kolektora", error.message);
     });
@@ -1048,6 +1050,8 @@ async function refreshAllData() {
     } catch (error) {
         logMessage("error", "Błąd odświeżania danych", error.message);
     } finally {
+        // The sensor table describes the hive snapshot, not /health.
+        sensorRows?.setAttribute('aria-busy', 'false');
         // Nie opóźniaj wyświetlenia uli, ale unikaj nakładających się odczytów.
         await health;
         AppState.isRefreshing = false;
