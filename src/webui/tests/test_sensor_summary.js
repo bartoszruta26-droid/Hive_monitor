@@ -2145,6 +2145,42 @@ tests.push(['sensor status announces coverage even when every hive lacks reading
     }
 }]);
 
+tests.push(['sensor table retains rows across identical polls but replaces changed data', () => {
+    const saved = elements.sensorsTable;
+    try {
+        let markup = '';
+        let writes = 0;
+        elements.sensorsTable = {
+            get innerHTML() { return markup; },
+            set innerHTML(next) { markup = next; writes++; },
+        };
+        vm.runInContext(`
+            AppState.hiveSnapshotAvailable = true;
+            AppState.hiveSnapshotPartial = false;
+            AppState.hives = [{hive_id: 'POLL', temperature: 0}];
+            renderSensorsTable();
+            AppState.hives = [{hive_id: 'POLL', temperature: 0}];
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(writes, 1);
+        assert.match(markup, /0[.]0 °C/);
+        vm.runInContext(`
+            AppState.hives[0].temperature = 1;
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(writes, 2);
+        assert.match(markup, /1[.]0 °C/);
+        vm.runInContext('AppState.hives = []; renderSensorsTable(); renderSensorsTable()', sandbox);
+        assert.equal(writes, 3);
+        assert.match(markup, /Brak uli w kolektorze/);
+        elements.sensorsTable = {innerHTML: ''};
+        vm.runInContext('renderSensorsTable()', sandbox);
+        assert.match(elements.sensorsTable.innerHTML, /Brak uli w kolektorze/);
+    } finally {
+        elements.sensorsTable = saved;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
