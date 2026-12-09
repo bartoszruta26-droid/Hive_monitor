@@ -164,24 +164,23 @@ function initTabs() {
     tabs.forEach(tab => {
         tab.addEventListener('click', function() {
             const tabId = this.getAttribute('data-tab');
-            
+            const tabElement = tabId ? document.getElementById(tabId) : null;
+            const tabContents = Array.from(document.querySelectorAll('.tab-content'));
+            // Leave the selected panel intact if a control lost its target.
+            if (!tabElement || !tabContents.includes(tabElement) ||
+                this.getAttribute('aria-controls') !== tabId) return;
+
             // Usuń active ze wszystkich
             tabs.forEach(t => {
                 t.classList.remove('active');
                 t.removeAttribute('aria-current');
             });
-            const tabContents = document.querySelectorAll('.tab-content');
-            if (tabContents) {
-                tabContents.forEach(c => c.classList.remove('active'));
-            }
+            tabContents.forEach(c => c.classList.remove('active'));
             
             // Dodaj active do klikniętej
             this.classList.add('active');
             this.setAttribute('aria-current', 'true');
-            const tabElement = document.getElementById(tabId);
-            if (tabElement) {
-                tabElement.classList.add('active');
-            }
+            tabElement.classList.add('active');
             
             // Odśwież dane w zależności od zakładki
             if (tabId === 'history') {
