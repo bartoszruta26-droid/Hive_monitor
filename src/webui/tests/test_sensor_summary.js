@@ -2133,18 +2133,44 @@ tests.push(['navigation exposes exactly the current dashboard panel', () => {
             getAttribute(name) { return attrs.get(name) ?? null; },
         };
     };
-    const tabs = [makeTab('dashboard', true), makeTab('sensors', false)];
+    const tabs = [makeTab('dashboard', true), makeTab('sensors', false),
+        makeTab('missing-panel', false), makeTab('other-element', false)];
+    const makePanel = (active) => {
+        const values = new Set(active ? ['active'] : []);
+        return {classList: {add: value => values.add(value), remove: value => values.delete(value)}, values};
+    };
+    const saved = [elements.dashboard, elements.sensors, elements['other-element']];
+    const panels = [elements.dashboard = makePanel(true), elements.sensors = makePanel(false)];
+    elements['other-element'] = makePanel(false);
     const original = sandbox.document.querySelectorAll;
-    sandbox.document.querySelectorAll = selector => selector === '.nav-tab' ? tabs : [];
+    sandbox.document.querySelectorAll = selector => selector === '.nav-tab' ? tabs : panels;
     try {
         vm.runInContext('initTabs()', sandbox);
+        for (const tab of tabs.slice(2)) {
+            tab.listener();
+            assert.equal(tab.getAttribute('aria-current'), null);
+            assert.equal(tabs[0].getAttribute('aria-current'), 'true');
+            assert.equal(panels[0].values.has('active'), true);
+        }
+        tabs[1].setAttribute('aria-controls', 'dashboard');
         tabs[1].listener();
+        assert.equal(tabs[0].getAttribute('aria-current'), 'true');
+        tabs[1].setAttribute('aria-controls', 'sensors');
+        tabs[1].listener();
+        assert.equal(panels[0].values.has('active'), false);
+        assert.equal(panels[1].values.has('active'), true);
         assert.equal(tabs[0].getAttribute('aria-current'), null);
         assert.equal(tabs[1].getAttribute('aria-current'), 'true');
         tabs[0].listener();
         assert.equal(tabs[0].getAttribute('aria-current'), 'true');
         assert.equal(tabs[1].getAttribute('aria-current'), null);
+        assert.equal(panels[0].values.has('active'), true);
+        assert.equal(panels[1].values.has('active'), false);
     } finally {
+        ['dashboard', 'sensors', 'other-element'].forEach((id, i) => {
+            if (saved[i] === undefined) delete elements[id];
+            else elements[id] = saved[i];
+        });
         if (original === undefined) delete sandbox.document.querySelectorAll;
         else sandbox.document.querySelectorAll = original;
     }
