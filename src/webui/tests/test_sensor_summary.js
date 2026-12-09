@@ -1510,7 +1510,8 @@ tests.push(['text details preserve confirmed CO2 without converting VOC or unava
             vm.runInContext("viewHiveDetails('TEST')", sandbox);
             assert.equal(sandbox.lastAlert.split('\n').includes('CO₂: 650.25 ppm'), expected);
             assert.ok(sandbox.lastAlert.split('\n').includes('Indeks VOC: 0'));
-            if (!expected) assert.doesNotMatch(sandbox.lastAlert, /ppm|CO₂/);
+            assert.equal(sandbox.lastAlert.split('\n').includes('CO₂: brak odczytu'), available === true && !expected);
+            if (available !== true) assert.doesNotMatch(sandbox.lastAlert, /ppm|CO₂/);
         }
     } finally {
         elements.hiveDetailsModal = modal;
