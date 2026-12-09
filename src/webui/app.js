@@ -864,7 +864,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
     announceSensorTableStatus(status);
     replaceSnapshotMarkup(tbody, warningRow + coverageRow + sensors.map(sensor => `
         <tr>
-            <td><strong>${escapeHtml(sensor.id)}</strong></td>
+            <th scope="row">${escapeHtml(sensor.id)}</th>
             <td>${escapeHtml(sensor.type)}</td>
             <td>${escapeHtml(sensor.hive)}</td>
             <td>${escapeHtml(sensor.value)}</td>

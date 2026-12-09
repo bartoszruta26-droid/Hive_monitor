@@ -661,14 +661,20 @@ tests.push(['sensor headers describe the value, hive status and hive record time
 
     sandbox.hivesFixture = [{ hive_id: 'TEST', temperature: 0, timestamp: null, is_online: false }];
     vm.runInContext('AppState.hives = hivesFixture; AppState.hiveSnapshotPartial = false; renderSensorsTable()', sandbox);
-    const cells = [...elements.sensorsTable.innerHTML.matchAll(/<td>(.*?)<\/td>/g)].map(([,cell]) => cell);
-    assert.equal(cells.length, headers.length);
-    assert.equal(cells[3], '0.0 °C');
-    assert.match(cells[4], /OFFLINE/);
-    assert.equal(cells[5], 'Brak znacznika czasu');
+    const body = elements.sensorsTable.innerHTML;
+    assert.deepEqual([...body.matchAll(/<th scope="row">(.*?)<\/th>/g)].map(([,cell]) => cell),
+        ['TEMP-TEST']);
+    const cells = [...body.matchAll(/<td>(.*?)<\/td>/g)].map(([,cell]) => cell);
+    assert.equal(cells.length, headers.length - 1);
+    assert.equal(cells[2], '0.0 °C');
+    assert.match(cells[3], /OFFLINE/);
+    assert.equal(cells[4], 'Brak znacznika czasu');
 
     vm.runInContext("viewHiveDetails('TEST')", sandbox);
     assert.match(detailsContent.innerHTML, /Czas rekordu ula:<\/label>/);
+    vm.runInContext('AppState.hives = []; AppState.hiveSnapshotAvailable = true; renderSensorsTable()', sandbox);
+    assert.doesNotMatch(elements.sensorsTable.innerHTML, /scope="row"/);
+    assert.match(elements.sensorsTable.innerHTML, /<td colspan="6"/);
 }]);
 
 tests.push(['unknown connectivity is not presented as confirmed offline in any view', async () => {
