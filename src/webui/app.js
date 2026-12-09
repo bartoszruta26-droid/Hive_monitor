@@ -676,28 +676,33 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
     const unknownConnections = hives.filter(hive => isHiveConnectionUnconfirmed(hive, observedAt)).length;
-    const staleRecords = hives.filter(hive => {
-        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
-        return sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
-    });
-    const contributesToSummary = hive =>
-        Number.isFinite(hive.temperature) || normalizePercentage(hive.humidity) !== null ||
-        Number.isFinite(hive.weight);
-    const staleSummaryCount = staleRecords.filter(contributesToSummary).length;
-    const recordsWithUnconfirmedTime = hives.filter(hive => {
-        if (!contributesToSummary(hive)) return false;
-        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
-        return sampleTime === null || sampleTime > observedAt;
-    });
-    const unconfirmedSummaryTimeCount = recordsWithUnconfirmedTime.length;
     const exceedsAlertThreshold = value => value > CONFIG.settings.alertThreshold;
-    const unconfirmedTemperatureReadings = recordsWithUnconfirmedTime
-        .map(hive => hive.temperature).filter(Number.isFinite);
-    const unconfirmedTempTimeCount = unconfirmedTemperatureReadings.length;
-    const unconfirmedTempAlertCount = unconfirmedTemperatureReadings.filter(exceedsAlertThreshold).length;
-    const staleTemperatures = staleRecords.map(hive => hive.temperature).filter(Number.isFinite);
-    const staleTempCount = staleTemperatures.length;
-    const staleTempAlertCount = staleTemperatures.filter(exceedsAlertThreshold).length;
+    let staleSummaryCount = 0;
+    let unconfirmedSummaryTimeCount = 0;
+    let staleTempCount = 0;
+    let staleTempAlertCount = 0;
+    let unconfirmedTempTimeCount = 0;
+    let unconfirmedTempAlertCount = 0;
+    for (const hive of hives) {
+        const temperature = hive.temperature;
+        const hasTemperature = Number.isFinite(temperature);
+        if (!hasTemperature && normalizePercentage(hive.humidity) === null &&
+            !Number.isFinite(hive.weight)) continue;
+        const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+        if (sampleTime === null || sampleTime > observedAt) {
+            unconfirmedSummaryTimeCount++;
+            if (hasTemperature) {
+                unconfirmedTempTimeCount++;
+                if (exceedsAlertThreshold(temperature)) unconfirmedTempAlertCount++;
+            }
+        } else if (observedAt - sampleTime > CONFIG.hiveFreshnessSeconds) {
+            staleSummaryCount++;
+            if (hasTemperature) {
+                staleTempCount++;
+                if (exceedsAlertThreshold(temperature)) staleTempAlertCount++;
+            }
+        }
+    }
     const alerts = temperatures.filter(exceedsAlertThreshold).length;
     // The total includes all received temperatures. Explain the fresh
     // subset when some readings are old or have an unconfirmed timestamp.

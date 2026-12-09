@@ -2301,6 +2301,34 @@ tests.push(['open details distinguish a new partial reply that still includes th
     }
 }]);
 
+tests.push(['summary reuses the age classification for coverage and temperature alerts', () => {
+    const now = 1765000000;
+    const readings = [0, 0, 0, 0];
+    const make = (index, time, values) => ({
+        hive_id: 'CASE' + index, reportedOnline: false, ...values,
+        get timestamp() { readings[index]++; return time; },
+    });
+    sandbox.hivesFixture = [
+        make(0, now - 80, { temperature: 100 }),
+        make(1, now + 10, { temperature: 0 }),
+        make(2, now - 1, { humidity: 0, weight: 0 }),
+        make(3, now - 80, {}),
+    ];
+    try {
+        vm.runInContext('AppState.hives = hivesFixture; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics(' + now + ')', sandbox);
+        assert.equal(elements.avgTemp.textContent, '50.0');
+        assert.equal(elements.avgHumidity.textContent, '0.0');
+        assert.equal(elements.totalWeight.textContent, '0.00');
+        assert.equal(elements.alertsCount.textContent, 1);
+        assert.match(elements.summaryCoverage.textContent, /Starsze odczyty w podsumowaniu \(liczba uli\): 1/);
+        assert.match(elements.summaryCoverage.textContent, /Wśród starszych temperatur próg przekracza: 1 z 1/);
+        assert.match(elements.summaryCoverage.textContent, /Z tych temperatur próg przekracza: 0 z 1/);
+        assert.deepEqual(readings, [4, 4, 4, 3]);
+    } finally {
+        delete sandbox.hivesFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
