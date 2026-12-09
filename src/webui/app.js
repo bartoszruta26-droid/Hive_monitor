@@ -579,14 +579,14 @@ function renderDashboard(observedAt = Date.now() / 1000) {
             ? 'Kolektor odpowiada, ale nie ma na liście żadnego ula.'
             : failed ? 'Sprawdź połączenie z kolektorem i spróbuj odświeżyć dane.'
                 : 'Nie zakończono jeszcze pierwszego odczytu.';
-        hiveCardsContainer.innerHTML = `
+        replaceSnapshotMarkup(hiveCardsContainer, `
             <div class="card" style="grid-column: 1/-1; text-align: center; padding: 3rem;">
                 <h3 style="color: #666;">${title}</h3>
                 <p style="color: #999; margin-top: 1rem;">
                     ${hint}
                 </p>
             </div>
-        `;
+        `);
         updateSummaryMetrics(observedAt);
         return;
     }
@@ -594,7 +594,7 @@ function renderDashboard(observedAt = Date.now() / 1000) {
     const partialWarning = AppState.hiveSnapshotPartial === true
         ? '<p class="card" style="grid-column: 1/-1;">Niepełne dane z kolektora. Liczniki i podsumowanie obejmują tylko odczytane ule.</p>'
         : '';
-    hiveCardsContainer.innerHTML = partialWarning + AppState.hives.map(hive => {
+    replaceSnapshotMarkup(hiveCardsContainer, partialWarning + AppState.hives.map(hive => {
         const { className: statusClass, label: statusText } = hiveConnectionStatus(hive, observedAt);
         const safeHiveId = escapeHtml(hive.hive_id || 'UL-' + hive.id);
         const audio = audioReading(hive.audio_dominant_freq);
@@ -666,7 +666,7 @@ function renderDashboard(observedAt = Date.now() / 1000) {
                 </div>
             </div>
         `;
-    }).join('');
+    }).join(''));
     
     updateSummaryMetrics(observedAt);
 }
@@ -777,13 +777,13 @@ function announceSensorTableStatus(message) {
     // Polling should not repeatedly announce an unchanged availability state.
     if (status && status.textContent !== message) status.textContent = message;
 }
-const sensorTableMarkup = new WeakMap();
+const snapshotMarkup = new WeakMap();
 
-function replaceSensorTableRows(tbody, markup) {
-    // Keep ordinary polls from discarding unchanged rows and the user's place.
-    if (sensorTableMarkup.get(tbody) === markup) return;
-    tbody.innerHTML = markup;
-    sensorTableMarkup.set(tbody, markup);
+function replaceSnapshotMarkup(container, markup) {
+    // Keep ordinary polls from replacing unchanged controls and losing focus.
+    if (snapshotMarkup.get(container) === markup) return;
+    container.innerHTML = markup;
+    snapshotMarkup.set(container, markup);
 }
 
 function renderSensorsTable(observedAt = Date.now() / 1000) {
@@ -841,7 +841,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
                         ? 'Nie udało się odczytać danych z kolektora'
                         : 'Oczekiwanie na dane kolektora';
         announceSensorTableStatus([message + ".", noReadingCoverage].filter(Boolean).join(" "));
-        replaceSensorTableRows(tbody, warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`);
+        replaceSnapshotMarkup(tbody, warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`);
         return;
     }
 
@@ -854,7 +854,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
         noReadingCoverage,
     ].filter(Boolean).join(' ');
     announceSensorTableStatus(status);
-    replaceSensorTableRows(tbody, warningRow + coverageRow + sensors.map(sensor => `
+    replaceSnapshotMarkup(tbody, warningRow + coverageRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
             <td>${escapeHtml(sensor.type)}</td>
