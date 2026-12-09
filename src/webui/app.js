@@ -656,7 +656,7 @@ function renderDashboard(observedAt = Date.now() / 1000) {
                 ` : ''}
                 
                 <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
-                    <button class="btn btn-primary" onclick="viewHiveDetails('${safeHiveId}')" style="flex: 1;">
+                    <button class="btn btn-primary" aria-label="Szczegóły ula ${safeHiveId}" onclick="viewHiveDetails('${safeHiveId}')" style="flex: 1;">
                         📊 Szczegóły
                     </button>
                     <button class="btn btn-secondary" onclick="toggleEffector('${safeHiveId}')" style="flex: 1;">
