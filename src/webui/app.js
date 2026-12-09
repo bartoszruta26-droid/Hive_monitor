@@ -756,17 +756,26 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
         coverageEl.textContent = coverageMessage;
     }
-    totalHivesEl.textContent = hasSnapshot ? hives.length : '--';
-    onlineHivesEl.textContent = hasSnapshot ? hives.filter(h => hiveConnectionStatus(h, observedAt).className === 'status-online').length : '--';
-    
+    const setMetric = (element, value) => {
+        if (element.textContent !== String(value)) element.textContent = value;
+    };
+    setMetric(totalHivesEl, hasSnapshot ? hives.length : '--');
+    setMetric(onlineHivesEl, hasSnapshot
+        ? hives.filter(h => hiveConnectionStatus(h, observedAt).className === 'status-online').length
+        : '--');
+
     const sum = values => values.reduce((total, value) => total + value, 0);
     const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
-    avgTempEl.textContent = average(temperatures);
-    avgHumidityEl.textContent = average(humidities);
-    totalWeightEl.textContent = weights.length ? sum(weights).toFixed(2) : '--';
-    
-    alertsCountEl.textContent = temperatures.length ? alerts : '--';
-    alertsCountEl.style.color = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
+    setMetric(avgTempEl, average(temperatures));
+    setMetric(avgHumidityEl, average(humidities));
+    setMetric(totalWeightEl, weights.length ? sum(weights).toFixed(2) : '--');
+
+    setMetric(alertsCountEl, temperatures.length ? alerts : '--');
+    const alertColor = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
+    const expectedColor = alerts > 0 ? 'rgb(220, 53, 69)' : alertColor;
+    if (alertsCountEl.style.color !== expectedColor && alertsCountEl.style.color !== alertColor) {
+        alertsCountEl.style.color = alertColor;
+    }
 }
 
 // ============================================================================
