@@ -2113,6 +2113,38 @@ tests.push(['navigation exposes exactly the current dashboard panel', () => {
     }
 }]);
 
+
+tests.push(['sensor status announces coverage even when every hive lacks readings', () => {
+    const saved = elements.sensorTableStatus;
+    elements.sensorTableStatus = {textContent: ''};
+    try {
+        vm.runInContext(`
+            AppState.hiveSnapshotAvailable = true;
+            AppState.hiveSnapshotPartial = false;
+            AppState.hives = [{hive_id: 'A'}, {hive_id: 'B'}];
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(elements.sensorTableStatus.textContent,
+            'Brak rzeczywistych odczytów sensorów. Bez odczytów sensorów: 2 z 2 odebranych uli.');
+        vm.runInContext(`
+            AppState.hiveSnapshotPartial = true;
+            AppState.hives = [{hive_id: 'A'}];
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(elements.sensorTableStatus.textContent,
+            'Brak odczytów sensorów w odebranej części danych. Bez odczytów sensorów: 1 z 1 odebranych uli.');
+        vm.runInContext(`
+            AppState.hiveSnapshotPartial = false;
+            AppState.hives = [];
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(elements.sensorTableStatus.textContent, 'Brak uli w kolektorze.');
+    } finally {
+        if (saved === undefined) delete elements.sensorTableStatus;
+        else elements.sensorTableStatus = saved;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
