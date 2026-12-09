@@ -2475,6 +2475,41 @@ tests.push(['collector status announces transitions but not identical health pol
     }
 }]);
 
+tests.push(['manual and automatic collector checks share the in-flight response', async () => {
+    const saved = sandbox.fetch;
+    const releases = [];
+    let requests = 0;
+    elements.collectorStatus = {textContent: '', style: {}};
+    elements.connectionProgress = {style: {}};
+    sandbox.fetch = () => {
+        requests++;
+        return new Promise(resolve => releases.push(resolve));
+    };
+    const check = () => vm.runInContext('checkCollectorConnection()', sandbox);
+    try {
+        const first = check();
+        const second = check();
+        const shared = first === second;
+        const started = requests;
+        releases.splice(0).forEach(resolve => resolve({
+            ok: true, json: async () => ({collector: 'disconnected'}),
+        }));
+        assert.deepEqual(await Promise.all([first, second]), [false, false]);
+        assert.equal(started, 1);
+        assert.equal(shared, true);
+        assert.match(elements.collectorStatus.textContent, /kolektor jest odłączony/);
+        const retry = check();
+        assert.equal(requests, 2);
+        releases.shift()({ok: true, json: async () => ({collector: 'connected', mode: 'live'})});
+        assert.equal(await retry, true);
+        assert.match(elements.collectorStatus.textContent, /Połączono/);
+    } finally {
+        sandbox.fetch = saved;
+        delete elements.collectorStatus;
+        delete elements.connectionProgress;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

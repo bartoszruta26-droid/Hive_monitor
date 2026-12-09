@@ -196,7 +196,19 @@ function initTabs() {
 // ============================================================================
 // POŁĄCZENIE Z APIARY_COLLECTOR
 // ============================================================================
-async function checkCollectorConnection() {
+let collectorCheckInFlight = null;
+
+function checkCollectorConnection() {
+    // The Settings button and automatic refresh share the active /health check.
+    if (collectorCheckInFlight === null) {
+        collectorCheckInFlight = performCollectorCheck().finally(() => {
+            collectorCheckInFlight = null;
+        });
+    }
+    return collectorCheckInFlight;
+}
+
+async function performCollectorCheck() {
     const statusEl = document.getElementById('collectorStatus');
     const progressEl = document.getElementById('connectionProgress');
     
