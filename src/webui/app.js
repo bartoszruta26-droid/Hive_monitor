@@ -1313,7 +1313,7 @@ function viewHiveDetails(hiveId) {
         const batteryText = battery === null ? '--' : `${battery}%`;
         const vocText = Number.isFinite(hive.voc_idx) ? String(hive.voc_idx) : '--';
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
-        const co2Line = co2 === null ? '' : `\nCO₂: ${co2}`;
+        const co2Line = hive.co2_available === true ? `\nCO₂: ${co2 ?? 'brak odczytu'}` : '';
         const coverageNote = partialCoverage
             ? '\nNiepełna odpowiedź kolektora. Niektóre rekordy innych uli pominięto.' : '';
         const motion = motionReading(hive.motion_detected);
