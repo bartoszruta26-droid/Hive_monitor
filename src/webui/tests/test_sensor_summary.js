@@ -2268,6 +2268,39 @@ tests.push(['a single refresh gives cards and sensor rows the same freshness ins
     }
 }]);
 
+tests.push(['open details distinguish a new partial reply that still includes the viewed hive', async () => {
+    const savedFetch = sandbox.fetch;
+    try {
+        const feed = async hives => {
+            sandbox.fetch = async () => ({ ok: true, json: async () => ({ hives }) });
+            await vm.runInContext('fetchHiveData()', sandbox);
+        };
+        await feed({ FICT: { temp: 0 } });
+        vm.runInContext("viewHiveDetails('FICT')", sandbox);
+        const shown = detailsContent.innerHTML;
+        let message = '';
+        let writes = 0;
+        const notice = elements.hiveDetailsReadNotice = {
+            get textContent() { return message; },
+            set textContent(value) { message = value; writes++; },
+        };
+        await feed({ FICT: { temp: 7 }, BAD: null });
+        assert.match(notice.textContent, /Niepełna odpowiedź zawiera rekord tego ula/);
+        assert.match(notice.textContent, /chwili otwarcia/);
+        assert.equal(detailsContent.innerHTML, shown);
+        await feed({ FICT: { temp: 8 }, BAD: null });
+        assert.equal(writes, 1);
+        await feed({ FICT: { temp: 9 } });
+        assert.match(notice.textContent, /Nadeszła nowsza odpowiedź/);
+        assert.doesNotMatch(notice.textContent, /Niepełna odpowiedź/);
+        assert.equal(writes, 2);
+        assert.equal(detailsContent.innerHTML, shown);
+    } finally {
+        sandbox.fetch = savedFetch;
+        delete elements.hiveDetailsReadNotice;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
