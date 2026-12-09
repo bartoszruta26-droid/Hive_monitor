@@ -2329,6 +2329,39 @@ tests.push(['summary reuses the age classification for coverage and temperature 
     }
 }]);
 
+
+tests.push(['automatic refresh logs an asynchronous failure and permits the next tick', async () => {
+    const errors = [], timers = [];
+    const scope = vm.createContext({
+        performance: { now: () => 1000 },
+        document: { addEventListener() {}, getElementById() { return null; } },
+        console: { error(...args) { errors.push(args); } },
+        setInterval(fn, delay) { timers.push({ fn, delay }); return timers.length; },
+        clearInterval() {},
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), scope);
+    vm.runInContext(`
+        let attempts = 0;
+        refreshAllData = () => {
+            const attempt = ++attempts;
+            if (attempt === 1) return { then(_, reject) { reject(new Error('synthetic read failure')); } };
+            if (attempt === 2) return { then(_, reject) { reject(null); } };
+            return Promise.resolve();
+        };
+        startAutoRefresh();
+    `, scope);
+    const tick = timers.find(entry => entry.delay === 10000).fn;
+    await tick();
+    await tick();
+    await tick();
+    assert.equal(vm.runInContext('attempts', scope), 3);
+    assert.deepEqual(errors.map(row => row.slice(1)), [
+        ['Błąd podczas automatycznego odświeżania', 'synthetic read failure'],
+        ['Błąd podczas automatycznego odświeżania', 'Brak szczegółów błędu'],
+    ]);
+    vm.runInContext('stopAutoRefresh()', scope);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
