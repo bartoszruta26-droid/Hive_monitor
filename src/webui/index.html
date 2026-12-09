@@ -615,8 +615,9 @@
                     <h2 class="card-title" id="sensorTableTitle"><span aria-hidden="true">🔧</span> Stan sensorów</h2>
                     <span class="metric-label" id="sensorTableScope">Odczyty odebrane z kolektora. Brak wiersza nie oznacza zera.</span>
                 </div>
+                <p id="sensorTableStatus" class="metric-label" role="status">Oczekiwanie na dane kolektora.</p>
                 <div class="table-responsive">
-                    <table aria-labelledby="sensorTableTitle" aria-describedby="sensorTableScope">
+                    <table aria-labelledby="sensorTableTitle" aria-describedby="sensorTableScope sensorTableStatus">
                         <thead>
                             <tr>
                                 <th scope="col">ID</th>

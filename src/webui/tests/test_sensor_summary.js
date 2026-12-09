@@ -1553,9 +1553,42 @@ tests.push(['sensor table exposes its scope and distinguishes missing readings f
     const section = html.split('<div id="sensors"', 2)[1].split('<tbody id="sensorsTable"', 1)[0];
     const table = section.match(/<table[^>]*>/)?.[0] ?? '';
     assert.match(table, /aria-labelledby="sensorTableTitle"/);
-    assert.match(table, /aria-describedby="sensorTableScope"/);
+    assert.match(table, /aria-describedby="sensorTableScope sensorTableStatus"/);
+    assert.match(section, /<p[^>]*id="sensorTableStatus"[^>]*role="status"[^>]*>/);
+    assert.ok(section.indexOf('id="sensorTableStatus"') < section.indexOf('<table'));
     assert.match(section, /<h2[^>]*id="sensorTableTitle"[^>]*>.*Stan sensorów<\/h2>/);
     assert.match(section, /id="sensorTableScope"[^>]*>[^<]*Brak wiersza nie oznacza zera/);
+}]);
+
+tests.push(['sensor table announces availability transitions without repeating unchanged polls', async () => {
+    const published = [];
+    let textContent = '';
+    elements.sensorTableStatus = {
+        get textContent() { return textContent; },
+        set textContent(value) { textContent = value; published.push(value); },
+    };
+    const refresh = async fixture => {
+        sandbox.apiFixture = fixture;
+        await vm.runInContext('fetchHiveData();', sandbox);
+        vm.runInContext('renderSensorsTable(); renderSensorsTable();', sandbox);
+    };
+    try {
+        await refresh({ unexpected: true });
+        await refresh({ hives: {} });
+        const partial = { hives: { FICT: { temp: 0 }, EMPTY: {}, INVALID: null } };
+        await refresh(partial);
+        await refresh(partial);
+        await refresh({ hives: { FICT: { temp: 0 } } });
+        assert.deepEqual(published, [
+            'Nie udało się odczytać danych z kolektora.',
+            'Brak uli w kolektorze.',
+            'Niepełne dane z kolektora. Bez odczytów sensorów: 1 z 2 odebranych uli.',
+            'Odczytane dane sensorów.',
+        ]);
+        assert.match(elements.sensorsTable.innerHTML, /0[.]0 °C/);
+    } finally {
+        delete elements.sensorTableStatus;
+    }
 }]);
 
 tests.push(['summary distinguishes a confirmed empty hive list from a read failure or zero', async () => {
