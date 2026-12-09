@@ -1170,6 +1170,41 @@ tests.push(['countdown follows elapsed time when display ticks are delayed', () 
     assert.equal(label.textContent, 'Odświeżanie za: 10s');
 }]);
 
+tests.push(['countdown does not rewrite a stable label or flash inactive on restart', () => {
+    const intervals = new Map(), writes = [];
+    let now = 1000, sequence = 0, value = 'Automatyczne odświeżanie nieaktywne';
+    const label = {
+        get textContent() { return value; },
+        set textContent(text) { writes.push(text); value = text; },
+    };
+    const scope = vm.createContext({
+        console,
+        performance: { now: () => now },
+        document: {
+            addEventListener() {},
+            getElementById(id) { return id === 'refreshTimer' ? label : null; },
+        },
+        setInterval(fn, delay) {
+            const id = ++sequence;
+            intervals.set(id, { fn, delay });
+            return id;
+        },
+        clearInterval(id) { intervals.delete(id); },
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), scope);
+    vm.runInContext('startAutoRefresh(); renderRefreshCountdown(); startAutoRefresh()', scope);
+    assert.deepEqual(writes, ['Odświeżanie za: 10s']);
+    assert.equal(intervals.size, 2);
+    now = 2100;
+    vm.runInContext('renderRefreshCountdown(); renderRefreshCountdown(); CONFIG.refreshInterval = 5000; startAutoRefresh()', scope);
+    assert.deepEqual(writes, ['Odświeżanie za: 10s', 'Odświeżanie za: 9s', 'Odświeżanie za: 5s']);
+    assert.equal(intervals.size, 2);
+    vm.runInContext('stopAutoRefresh(); stopAutoRefresh(); renderRefreshCountdown()', scope);
+    assert.equal(intervals.size, 0);
+    assert.equal(writes.length, 4);
+    assert.equal(writes[3], 'Automatyczne odświeżanie nieaktywne');
+}]);
+
 tests.push(['header keeps the last successful hive-list read after a failed poll', async () => {
     const original = sandbox.fetch;
     const attributes = new Map();
