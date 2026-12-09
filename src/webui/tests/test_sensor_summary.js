@@ -2402,6 +2402,43 @@ tests.push(['header does not rewrite an unchanged snapshot date on repeated fail
     }
 }]);
 
+
+tests.push(['refresh handles missing rejection details and releases its busy state', async () => {
+    const logs = [];
+    const marks = [];
+    const scope = vm.createContext({
+        performance: { now: () => 1000 },
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                if (id === 'sensorsTable') return { setAttribute(...args) { marks.push(args); } };
+                return null;
+            },
+        },
+        console,
+        capture(...row) { logs.push(row); },
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), scope);
+    await vm.runInContext(`
+        let attempts = 0;
+        logMessage = (...args) => capture(...args);
+        fetchHiveData = async () => { if (++attempts === 1) throw null; };
+        checkCollectorConnection = async () => { if (attempts === 0) throw undefined; };
+        renderDashboard = renderSensorsTable = renderEffectorsTable = () => {};
+        (async () => {
+            await refreshAllData();
+            await refreshAllData();
+        })()
+    `, scope);
+    assert.deepEqual(logs, [
+        ['warn', 'Błąd odświeżania stanu kolektora', 'Brak szczegółów błędu'],
+        ['error', 'Błąd odświeżania danych', 'Brak szczegółów błędu'],
+    ]);
+    assert.deepEqual(marks.map(row => row[1]), ['true', 'false', 'true', 'false']);
+    assert.equal(vm.runInContext('attempts', scope), 2);
+    assert.equal(vm.runInContext('AppState.isRefreshing', scope), false);
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

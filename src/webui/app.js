@@ -1057,7 +1057,7 @@ async function refreshAllData() {
     const sensorRows = document.getElementById('sensorsTable');
     sensorRows?.setAttribute('aria-busy', 'true');
     const health = checkCollectorConnection().catch(error => {
-        logMessage("warn", "Błąd odświeżania stanu kolektora", error.message);
+        logMessage("warn", "Błąd odświeżania stanu kolektora", error?.message ?? "Brak szczegółów błędu");
     });
     try {
         // Ponawiaj próbę także po utracie łączności — bez danych demonstracyjnych.
@@ -1068,13 +1068,16 @@ async function refreshAllData() {
         renderSensorsTable(observedAt);
         renderEffectorsTable();
     } catch (error) {
-        logMessage("error", "Błąd odświeżania danych", error.message);
+        logMessage("error", "Błąd odświeżania danych", error?.message ?? "Brak szczegółów błędu");
     } finally {
         // The sensor table describes the hive snapshot, not /health.
         sensorRows?.setAttribute('aria-busy', 'false');
         // Nie opóźniaj wyświetlenia uli, ale unikaj nakładających się odczytów.
-        await health;
-        AppState.isRefreshing = false;
+        try {
+            await health;
+        } finally {
+            AppState.isRefreshing = false;
+        }
     }
 }
 // ============================================================================
