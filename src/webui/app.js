@@ -746,6 +746,15 @@ function announceSensorTableStatus(message) {
     // Polling should not repeatedly announce an unchanged availability state.
     if (status && status.textContent !== message) status.textContent = message;
 }
+const sensorTableMarkup = new WeakMap();
+
+function replaceSensorTableRows(tbody, markup) {
+    // Keep ordinary polls from discarding unchanged rows and the user's place.
+    if (sensorTableMarkup.get(tbody) === markup) return;
+    tbody.innerHTML = markup;
+    sensorTableMarkup.set(tbody, markup);
+}
+
 function renderSensorsTable() {
     const observedAt = Date.now() / 1000;
     const tbody = document.getElementById('sensorsTable');
@@ -802,7 +811,7 @@ function renderSensorsTable() {
                         ? 'Nie udało się odczytać danych z kolektora'
                         : 'Oczekiwanie na dane kolektora';
         announceSensorTableStatus([message + ".", noReadingCoverage].filter(Boolean).join(" "));
-        tbody.innerHTML = warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
+        replaceSensorTableRows(tbody, warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`);
         return;
     }
 
@@ -815,7 +824,7 @@ function renderSensorsTable() {
         noReadingCoverage,
     ].filter(Boolean).join(' ');
     announceSensorTableStatus(status);
-    tbody.innerHTML = warningRow + coverageRow + sensors.map(sensor => `
+    replaceSensorTableRows(tbody, warningRow + coverageRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
             <td>${escapeHtml(sensor.type)}</td>
@@ -824,7 +833,7 @@ function renderSensorsTable() {
             <td><span class="card-status ${sensor.status.className}">${sensor.status.label}</span></td>
             <td>${sensor.lastRead}</td>
         </tr>
-    `).join('');
+    `).join(''));
 }
 
 function showAddSensorModal() {
