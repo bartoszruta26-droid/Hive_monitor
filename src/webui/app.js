@@ -1297,6 +1297,7 @@ function viewHiveDetails(hiveId) {
                 <div class="form-group">
                     <label>Dostępne odczyty:</label>
                     <div>${sampleBadges || 'Brak odczytów'}</div>
+                    ${hive.co2_available === true && co2 === null ? '<p>CO₂: brak odczytu</p>' : ''}
                 </div>
                 <button class="btn btn-primary" onclick="closeModal('hiveDetailsModal')" style="width: 100%;">Zamknij</button>
             `;
