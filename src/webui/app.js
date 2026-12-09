@@ -1012,7 +1012,6 @@ function initSettings() {
             saveLocalPreferences();
             
             // Zrestartuj auto-refresh z nowym interwałem
-            stopAutoRefresh();
             startAutoRefresh();
             
             alert('✅ Ustawienia zapisane!');
@@ -1036,7 +1035,7 @@ let countdownInterval = null;
 let nextRefreshAt = null;
 
 function startAutoRefresh() {
-    stopAutoRefresh();
+    clearAutoRefreshIntervals();
     const interval = CONFIG.refreshInterval;
     nextRefreshAt = performance.now() + interval;
     renderRefreshCountdown();
@@ -1054,11 +1053,15 @@ function startAutoRefresh() {
     countdownInterval = setInterval(renderRefreshCountdown, 1000);
 }
 
-function stopAutoRefresh() {
+function clearAutoRefreshIntervals() {
     if (refreshTimer !== null) clearInterval(refreshTimer);
     if (countdownInterval !== null) clearInterval(countdownInterval);
     refreshTimer = null;
     countdownInterval = null;
+}
+
+function stopAutoRefresh() {
+    clearAutoRefreshIntervals();
     nextRefreshAt = null;
     renderRefreshCountdown();
 }
@@ -1066,12 +1069,11 @@ function stopAutoRefresh() {
 function renderRefreshCountdown() {
     const label = document.getElementById('refreshTimer');
     if (!label) return;
-    if (nextRefreshAt === null) {
-        label.textContent = 'Automatyczne odświeżanie nieaktywne';
-        return;
-    }
-    const remaining = Math.max(0, Math.ceil((nextRefreshAt - performance.now()) / 1000));
-    label.textContent = `Odświeżanie za: ${remaining}s`;
+    const remaining = nextRefreshAt === null
+        ? null : Math.max(0, Math.ceil((nextRefreshAt - performance.now()) / 1000));
+    const message = remaining === null
+        ? 'Automatyczne odświeżanie nieaktywne' : `Odświeżanie za: ${remaining}s`;
+    if (label.textContent !== message) label.textContent = message;
 }
 
 async function refreshAllData() {
