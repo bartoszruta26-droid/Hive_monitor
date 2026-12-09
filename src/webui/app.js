@@ -166,7 +166,10 @@ function initTabs() {
             const tabId = this.getAttribute('data-tab');
             
             // Usuń active ze wszystkich
-            tabs.forEach(t => t.classList.remove('active'));
+            tabs.forEach(t => {
+                t.classList.remove('active');
+                t.removeAttribute('aria-current');
+            });
             const tabContents = document.querySelectorAll('.tab-content');
             if (tabContents) {
                 tabContents.forEach(c => c.classList.remove('active'));
@@ -174,6 +177,7 @@ function initTabs() {
             
             // Dodaj active do klikniętej
             this.classList.add('active');
+            this.setAttribute('aria-current', 'true');
             const tabElement = document.getElementById(tabId);
             if (tabElement) {
                 tabElement.classList.add('active');

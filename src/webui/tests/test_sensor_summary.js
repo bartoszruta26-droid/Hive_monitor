@@ -2076,6 +2076,43 @@ tests.push(['old positive observation is not a reported disconnection', () => {
     }
 }]);
 
+
+tests.push(['navigation exposes exactly the current dashboard panel', () => {
+    const markup = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const buttons = Array.from(markup.matchAll(/<button class="nav-tab[^"]*"[^>]*>/g), m => m[0]);
+    assert.equal(buttons.length, 6);
+    for (const button of buttons) {
+        const panel = button.match(/data-tab="([^"]+)"/)[1];
+        assert.ok(button.includes('aria-controls="' + panel + '"'));
+    }
+    const makeTab = (name, current) => {
+        const attrs = new Map([['data-tab', name], ['aria-controls', name]]);
+        if (current) attrs.set('aria-current', 'true');
+        return {
+            classList: { add() {}, remove() {} },
+            addEventListener(_name, listener) { this.listener = listener; },
+            setAttribute(name, value) { attrs.set(name, value); },
+            removeAttribute(name) { attrs.delete(name); },
+            getAttribute(name) { return attrs.get(name) ?? null; },
+        };
+    };
+    const tabs = [makeTab('dashboard', true), makeTab('sensors', false)];
+    const original = sandbox.document.querySelectorAll;
+    sandbox.document.querySelectorAll = selector => selector === '.nav-tab' ? tabs : [];
+    try {
+        vm.runInContext('initTabs()', sandbox);
+        tabs[1].listener();
+        assert.equal(tabs[0].getAttribute('aria-current'), null);
+        assert.equal(tabs[1].getAttribute('aria-current'), 'true');
+        tabs[0].listener();
+        assert.equal(tabs[0].getAttribute('aria-current'), 'true');
+        assert.equal(tabs[1].getAttribute('aria-current'), null);
+    } finally {
+        if (original === undefined) delete sandbox.document.querySelectorAll;
+        else sandbox.document.querySelectorAll = original;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
