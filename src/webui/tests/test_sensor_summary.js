@@ -2549,6 +2549,53 @@ tests.push(['dashboard keeps unchanged cards and still updates real snapshot cha
     }
 }]);
 
+tests.push(['identical summary metrics do not replace DOM text or restyle alerts', () => {
+    const keys = ['totalHives', 'onlineHives', 'avgTemp', 'avgHumidity', 'totalWeight', 'alertsCount'];
+    const saved = Object.fromEntries(keys.map(id => [id, elements[id]]));
+    const writes = [];
+    let color = '';
+    for (const id of keys) {
+        let value = '';
+        elements[id] = {
+            style: {
+                get color() { return color; },
+                set color(next) {
+                    writes.push('color');
+                    color = next === '#dc3545' ? 'rgb(220, 53, 69)' : next;
+                },
+            },
+            get textContent() { return value; },
+            set textContent(next) { writes.push(id); value = String(next); },
+        };
+    }
+    const render = (hives) => {
+        sandbox.hivesFixture = hives;
+        vm.runInContext('AppState.hives = hivesFixture; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics(200)', sandbox);
+    };
+    const previous = vm.runInContext('AppState.hiveSnapshotAvailable', sandbox);
+    try {
+        const sample = {timestamp: 180, temperature: 99, humidity: 0, weight: 0, online: true};
+        render([sample]);
+        assert.equal(elements.avgHumidity.textContent, '0.0');
+        assert.equal(elements.alertsCount.textContent, '1');
+        assert.equal(color, 'rgb(220, 53, 69)');
+        writes.length = 0;
+        render([{...sample}]);
+        assert.deepEqual(writes, []);
+        render([{...sample, temperature: 0}]);
+        assert.deepEqual(writes, ['avgTemp', 'alertsCount', 'color']);
+        assert.equal(elements.alertsCount.textContent, '0');
+        render([]);
+        assert.equal(elements.totalHives.textContent, '0');
+        assert.equal(elements.alertsCount.textContent, '--');
+    } finally {
+        Object.assign(elements, saved);
+        sandbox.summaryPrior = previous;
+        vm.runInContext('AppState.hiveSnapshotAvailable = summaryPrior', sandbox);
+        delete sandbox.summaryPrior;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
