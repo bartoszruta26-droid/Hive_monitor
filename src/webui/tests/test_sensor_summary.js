@@ -2680,6 +2680,19 @@ tests.push(['hive details buttons have distinct names even without sensor readin
     }
 }]);
 
+tests.push(['details distinguish a reported CO2 sensor with missing data from unconfirmed availability', () => {
+    for (const [available, ppm, missing, reading] of [
+        [true, null, true, false], [true, 0, true, false],
+        [false, 650, false, false], [undefined, 650, false, false],
+        [true, 650, false, true],
+    ]) {
+        card({ co2_available: available, co2_eq: ppm });
+        vm.runInContext("viewHiveDetails('TEST')", sandbox);
+        assert.equal(detailsContent.innerHTML.includes('<p>CO₂: brak odczytu</p>'), missing);
+        assert.equal(detailsContent.innerHTML.includes('CO₂: 650 ppm'), reading);
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
