@@ -2510,6 +2510,45 @@ tests.push(['manual and automatic collector checks share the in-flight response'
     }
 }]);
 
+tests.push(['dashboard keeps unchanged cards and still updates real snapshot changes', () => {
+    const saved = elements.hiveCards;
+    let markup = '';
+    let writes = 0;
+    elements.hiveCards = {
+        get innerHTML() { return markup; },
+        set innerHTML(next) { markup = next; writes++; },
+    };
+    try {
+        vm.runInContext(`
+            AppState.hiveSnapshotAvailable = true;
+            AppState.hiveSnapshotPartial = false;
+            AppState.hiveSnapshotNoUsableRecords = false;
+            AppState.hives = [{hive_id: 'POLL', temperature: 0}];
+            renderDashboard(1000);
+            AppState.hives = [{hive_id: 'POLL', temperature: 0}];
+            renderDashboard(1000);
+        `, sandbox);
+        assert.equal(writes, 1);
+        assert.match(markup, /Szczegóły/);
+        vm.runInContext(`
+            AppState.hiveSnapshotPartial = true;
+            renderDashboard(1000);
+        `, sandbox);
+        assert.equal(writes, 2);
+        assert.match(markup, /Niepełne dane/);
+        vm.runInContext(`
+            AppState.hives = [];
+            AppState.hiveSnapshotPartial = false;
+            renderDashboard(1000);
+            renderDashboard(1000);
+        `, sandbox);
+        assert.equal(writes, 3);
+        assert.match(markup, /Brak uli w kolektorze/);
+    } finally {
+        elements.hiveCards = saved;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
