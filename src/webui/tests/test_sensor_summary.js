@@ -2663,6 +2663,23 @@ tests.push(['identical summary metrics do not replace DOM text or restyle alerts
     }
 }]);
 
+tests.push(['hive details buttons have distinct names even without sensor readings', () => {
+    const prior = vm.runInContext('AppState.hives', sandbox);
+    sandbox.detailsButtonFixture = [{hive_id: 'PÓŁNOC & WSCHÓD', temperature: 0}, {hive_id: 'POŁUDNIE'}];
+    try {
+        vm.runInContext('AppState.hives = detailsButtonFixture; renderDashboard(1000)', sandbox);
+        const markup = elements.hiveCards.innerHTML;
+        assert.match(markup, /<button[^>]+aria-label="Szczegóły ula PÓŁNOC &amp; WSCHÓD"[^>]*>\s*📊 Szczegóły/);
+        assert.match(markup, /<button[^>]+aria-label="Szczegóły ula POŁUDNIE"[^>]*>\s*📊 Szczegóły/);
+        assert.match(markup, /Nie ma odczytów sensorów w tym rekordzie ula/);
+    } finally {
+        sandbox.hivesBeforeDetailsButtons = prior;
+        vm.runInContext('AppState.hives = hivesBeforeDetailsButtons', sandbox);
+        delete sandbox.hivesBeforeDetailsButtons;
+        delete sandbox.detailsButtonFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
