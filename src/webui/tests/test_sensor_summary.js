@@ -1175,6 +1175,7 @@ tests.push(['header keeps the last successful hive-list read after a failed poll
     const attributes = new Map();
     const label = { textContent: '' };
     const time = { textContent: '', hidden: false,
+        getAttribute(name) { return attributes.get(name) ?? null; },
         setAttribute(name, value) { attributes.set(name, value); },
         removeAttribute(name) { attributes.delete(name); },
     };
@@ -2360,6 +2361,45 @@ tests.push(['automatic refresh logs an asynchronous failure and permits the next
         ['Błąd podczas automatycznego odświeżania', 'Brak szczegółów błędu'],
     ]);
     vm.runInContext('stopAutoRefresh()', scope);
+}]);
+
+
+tests.push(['header does not rewrite an unchanged snapshot date on repeated failures', () => {
+    let hidden = true, label = '', shown = '', attr = null;
+    const writes = { label: 0, text: 0, hidden: 0, stamp: 0 };
+    elements.hiveSnapshotReadTime = {
+        get textContent() { return label; },
+        set textContent(value) { label = value; writes.label++; },
+    };
+    elements.hiveSnapshotReadDate = {
+        get hidden() { return hidden; },
+        set hidden(value) { hidden = value; writes.hidden++; },
+        get textContent() { return shown; },
+        set textContent(value) { shown = value; writes.text++; },
+        getAttribute() { return attr; },
+        setAttribute(name, value) { assert.equal(name, 'datetime'); attr = value; writes.stamp++; },
+        removeAttribute(name) { assert.equal(name, 'datetime'); attr = null; writes.stamp++; },
+    };
+    const prior = vm.runInContext('AppState.lastHiveSnapshotReadAt', sandbox);
+    sandbox.priorHiveRead = prior;
+    try {
+        vm.runInContext('AppState.lastHiveSnapshotReadAt = new Date("2026-12-09T12:00:00Z"); updateConnectionStatus(true)', sandbox);
+        assert.equal(attr, "2026-12-09T12:00:00.000Z");
+        assert.equal(hidden, false);
+        const first = { ...writes };
+        vm.runInContext('updateConnectionStatus(false); updateConnectionStatus(false)', sandbox);
+        assert.deepEqual(writes, first);
+        vm.runInContext('AppState.lastHiveSnapshotReadAt = new Date("2026-12-09T12:01:00Z"); updateConnectionStatus(true)', sandbox);
+        assert.equal(attr, "2026-12-09T12:01:00.000Z");
+        assert.equal(writes.stamp, first.stamp + 1);
+        assert.equal(writes.text, first.text + 1);
+        assert.equal(writes.label, first.label);
+    } finally {
+        vm.runInContext('AppState.lastHiveSnapshotReadAt = priorHiveRead', sandbox);
+        delete sandbox.priorHiveRead;
+        delete elements.hiveSnapshotReadTime;
+        delete elements.hiveSnapshotReadDate;
+    }
 }]);
 
 async function main() {

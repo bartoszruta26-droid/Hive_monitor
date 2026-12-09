@@ -273,15 +273,26 @@ function updateConnectionStatus(connected) {
     const readDate = document.getElementById('hiveSnapshotReadDate');
     const last = AppState.lastHiveSnapshotReadAt;
     if (readTimeLabel) {
-        readTimeLabel.textContent = last === null
+        const label = last === null
             ? 'Nie odebrano jeszcze listy uli nadającej się do odczytu'
             : 'Ostatnia lista uli nadająca się do odczytu:';
+        if (readTimeLabel.textContent !== label) readTimeLabel.textContent = label;
     }
     if (readDate) {
-        readDate.hidden = last === null;
-        readDate.textContent = last === null ? '' : last.toLocaleString('pl-PL');
-        if (last === null) readDate.removeAttribute('datetime');
-        else readDate.setAttribute('datetime', last.toISOString());
+        const hide = last === null;
+        const previous = readDate.getAttribute('datetime');
+        if (readDate.hidden !== hide) readDate.hidden = hide;
+        if (hide) {
+            if (readDate.textContent !== '') readDate.textContent = '';
+            if (previous !== null) readDate.removeAttribute('datetime');
+        } else {
+            const iso = last.toISOString();
+            if (previous !== iso || !readDate.textContent) {
+                const formatted = last.toLocaleString('pl-PL');
+                if (readDate.textContent !== formatted) readDate.textContent = formatted;
+                if (previous !== iso) readDate.setAttribute('datetime', iso);
+            }
+        }
     }
     const indicator = document.getElementById('connectionStatus');
     const statusText = document.getElementById('statusText');
