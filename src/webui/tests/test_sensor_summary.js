@@ -1575,10 +1575,11 @@ tests.push(['sensor table announces availability transitions without repeating u
     try {
         await refresh({ unexpected: true });
         await refresh({ hives: {} });
-        const partial = { hives: { FICT: { temp: 0 }, EMPTY: {}, INVALID: null } };
+        const temperature = { temp: 0, last_seen: Date.now() / 1000 };
+        const partial = { hives: { FICT: temperature, EMPTY: {}, INVALID: null } };
         await refresh(partial);
         await refresh(partial);
-        await refresh({ hives: { FICT: { temp: 0 } } });
+        await refresh({ hives: { FICT: temperature } });
         assert.deepEqual(published, [
             'Nie udało się odczytać danych z kolektora.',
             'Brak uli w kolektorze.',
@@ -2011,6 +2012,47 @@ tests.push(['an unusable snapshot is distinguished from an empty apiary and a mi
         else elements.statusText = savedStatus;
         if (savedIndicator === undefined) delete elements.connectionStatus;
         else elements.connectionStatus = savedIndicator;
+    }
+}]);
+
+
+tests.push(['sensor table status distinguishes old and unconfirmed observation times', () => {
+    const saved = elements.sensorTableStatus;
+    const changes = [];
+    let value = '';
+    elements.sensorTableStatus = {
+        get textContent() { return value; },
+        set textContent(next) { changes.push(next); value = next; },
+    };
+    try {
+        vm.runInContext(`
+            const clockForTableStatus = Date.now() / 1000;
+            AppState.hiveSnapshotPartial = false;
+            AppState.hives = [
+                {hive_id: 'OLD', temperature: 0, humidity: 50, timestamp: clockForTableStatus - 300},
+                {hive_id: 'FUTURE', temperature: 23, timestamp: clockForTableStatus + 300},
+                {hive_id: 'MISSING', temperature: 22},
+                {hive_id: 'FRESH', temperature: 20, timestamp: clockForTableStatus - 1},
+                {hive_id: 'EMPTY', timestamp: clockForTableStatus - 300},
+            ];
+            renderSensorsTable();
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(changes.length, 1);
+        assert.match(value, /Starsze odczyty \(liczba uli\): 1[.]/);
+        assert.match(value, /Odczyty bez wiarygodnego czasu \(liczba uli\): 2[.]/);
+        assert.match(value, /Bez odczytów sensorów: 1 z 5/);
+        assert.match(elements.sensorsTable.innerHTML, /0[.]0 °C/);
+        vm.runInContext(`
+            const freshTableSample = Date.now() / 1000 - 1;
+            AppState.hives = [{hive_id: 'FRESH', temperature: 0, timestamp: freshTableSample}];
+            renderSensorsTable();
+        `, sandbox);
+        assert.equal(changes.length, 2);
+        assert.equal(value, 'Odczytane dane sensorów.');
+    } finally {
+        if (saved === undefined) delete elements.sensorTableStatus;
+        else elements.sensorTableStatus = saved;
     }
 }]);
 

@@ -748,6 +748,8 @@ function renderSensorsTable() {
 
     const sensors = [];
     let hivesWithoutReadings = 0;
+    let hivesWithStaleReadings = 0;
+    let hivesWithUnconfirmedReadingTime = 0;
     AppState.hives.forEach(hive => {
         const initialReadings = sensors.length;
         const lastRead = sampleTimestampMarkup(hive.timestamp, observedAt);
@@ -765,7 +767,13 @@ function renderSensorsTable() {
         if (swarm !== null) sensors.push({ id: `SWARM-${hive.hive_id}`, type: 'Szacunek rojenia', hive: hive.hive_id, value: swarm, status, lastRead });
         const motion = motionReading(hive.motion_detected);
         if (motion !== null) sensors.push({ id: `MOTION-${hive.hive_id}`, type: 'Czujnik ruchu', hive: hive.hive_id, value: motion, status, lastRead });
-        if (sensors.length === initialReadings) hivesWithoutReadings++;
+        if (sensors.length === initialReadings) {
+            hivesWithoutReadings++;
+        } else {
+            const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+            if (sampleTime === null || sampleTime > observedAt) hivesWithUnconfirmedReadingTime++;
+            else if (observedAt - sampleTime > CONFIG.hiveFreshnessSeconds) hivesWithStaleReadings++;
+        }
     });
 
     const partial = AppState.hiveSnapshotPartial === true;
@@ -792,6 +800,10 @@ function renderSensorsTable() {
 
     const status = [
         partial ? 'Niepełne dane z kolektora.' : 'Odczytane dane sensorów.',
+        hivesWithStaleReadings ? `Starsze odczyty (liczba uli): ${hivesWithStaleReadings}.` : '',
+        hivesWithUnconfirmedReadingTime
+            ? `Odczyty bez wiarygodnego czasu (liczba uli): ${hivesWithUnconfirmedReadingTime}.`
+            : '',
         hivesWithoutReadings > 0
             ? `Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.`
             : '',
