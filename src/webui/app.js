@@ -736,6 +736,11 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
 // ============================================================================
 // ZARZĄDZANIE SENSORAMI
 // ============================================================================
+function announceSensorTableStatus(message) {
+    const status = document.getElementById('sensorTableStatus');
+    // Polling should not repeatedly announce an unchanged availability state.
+    if (status && status.textContent !== message) status.textContent = message;
+}
 function renderSensorsTable() {
     const observedAt = Date.now() / 1000;
     const tbody = document.getElementById('sensorsTable');
@@ -780,10 +785,18 @@ function renderSensorsTable() {
                     : AppState.hiveSnapshotReadFailed
                         ? 'Nie udało się odczytać danych z kolektora'
                         : 'Oczekiwanie na dane kolektora';
+        announceSensorTableStatus(message + ".");
         tbody.innerHTML = warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`;
         return;
     }
 
+    const status = [
+        partial ? 'Niepełne dane z kolektora.' : 'Odczytane dane sensorów.',
+        hivesWithoutReadings > 0
+            ? `Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.`
+            : '',
+    ].filter(Boolean).join(' ');
+    announceSensorTableStatus(status);
     tbody.innerHTML = warningRow + coverageRow + sensors.map(sensor => `
         <tr>
             <td><strong>${escapeHtml(sensor.id)}</strong></td>
