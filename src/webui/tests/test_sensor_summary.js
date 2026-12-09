@@ -1634,7 +1634,7 @@ tests.push(['each view uses one clock snapshot at the freshness boundary', () =>
             assert.doesNotMatch(html, /starszy odczyt/);
             if (run === 'renderDashboard()') assert.equal(elements.onlineHives.textContent, 1);
             vm.runInContext(run, sandbox);
-            assert.match(readView(), /status-offline/);
+            assert.match(readView(), /NIEAKTUALNY ODCZYT/);
             assert.match(readView(), /starszy odczyt/);
         }
     } finally {
@@ -1657,7 +1657,7 @@ tests.push(['a re-render stops treating an expired cached sample as online', asy
         assert.ok(views().every(html => html.includes('status-online')));
         assert.equal(elements.onlineHives.textContent, 1);
         now += 1000;
-        assert.ok(views().every(html => html.includes('status-offline')));
+        assert.ok(views().every(html => html.includes('NIEAKTUALNY ODCZYT')));
         assert.equal(elements.onlineHives.textContent, 0);
         assert.equal(elements.avgTemp.textContent, '0.0');
     } finally {
@@ -1724,7 +1724,7 @@ tests.push(['cached records initially ahead of the clock are re-evaluated withou
             assert.equal(elements.avgTemp.textContent, '0.0');
             now += vm.runInContext('CONFIG.hiveFreshnessSeconds', sandbox) * 1000 + 1000;
             view = observe();
-            assert.match(view.details, /OFFLINE/);
+            assert.match(view.details, /NIEAKTUALNY ODCZYT/);
             assert.equal(elements.onlineHives.textContent, 0);
         }
     } finally {
@@ -2053,6 +2053,26 @@ tests.push(['sensor table status distinguishes old and unconfirmed observation t
     } finally {
         if (saved === undefined) delete elements.sensorTableStatus;
         else elements.sensorTableStatus = saved;
+    }
+}]);
+
+
+tests.push(['old positive observation is not a reported disconnection', () => {
+    const now = 1800000000;
+    sandbox.statusFixtures = [
+        {reportedOnline: true, timestamp: now - 61},
+        {reportedOnline: true, timestamp: now - 60},
+        {reportedOnline: false, timestamp: now - 61},
+        {reportedOnline: null, timestamp: now - 61},
+    ];
+    try {
+        const labels = vm.runInContext(
+            'statusFixtures.map(hive => hiveConnectionStatus(hive, 1800000000).label)', sandbox);
+        assert.deepEqual(Array.from(labels), [
+            'NIEAKTUALNY ODCZYT', 'ONLINE', 'OFFLINE', 'NIEPOTWIERDZONY',
+        ]);
+    } finally {
+        delete sandbox.statusFixtures;
     }
 }]);
 

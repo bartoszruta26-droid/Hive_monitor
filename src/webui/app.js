@@ -519,9 +519,10 @@ function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
     const sampleTime = normalizeSampleTimestamp(hive.timestamp);
     const expired = sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
     const reportedOnline = hive.reportedOnline === undefined ? hive.is_online : hive.reportedOnline;
-    return reportedOnline === true && !expired
-        ? { className: 'status-online', label: 'ONLINE' }
-        : { className: 'status-offline', label: 'OFFLINE' };
+    if (reportedOnline === false) return { className: 'status-offline', label: 'OFFLINE' };
+    // An old positive report does not prove that the hive was disconnected.
+    if (expired) return { className: 'status-warning', label: 'NIEAKTUALNY ODCZYT' };
+    return { className: 'status-online', label: 'ONLINE' };
 }
 
 const NO_USABLE_HIVE_RECORDS = 'Nie udało się odczytać żadnego rekordu ula';
