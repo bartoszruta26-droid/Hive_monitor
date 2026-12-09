@@ -1006,13 +1006,15 @@ function startAutoRefresh() {
     const interval = CONFIG.refreshInterval;
     nextRefreshAt = performance.now() + interval;
     renderRefreshCountdown();
-    refreshTimer = setInterval(() => {
+    refreshTimer = setInterval(async () => {
         nextRefreshAt = performance.now() + interval;
         renderRefreshCountdown();
         try {
-            refreshAllData();
+            await refreshAllData();
         } catch (error) {
-            logMessage("error", "Błąd podczas automatycznego odświeżania", error.message);
+            const reason = typeof error?.message === 'string' && error.message.trim()
+                ? error.message : 'Brak szczegółów błędu';
+            logMessage("error", "Błąd podczas automatycznego odświeżania", reason);
         }
     }, interval);
     countdownInterval = setInterval(renderRefreshCountdown, 1000);
