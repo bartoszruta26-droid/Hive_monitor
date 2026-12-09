@@ -531,8 +531,7 @@ function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
 
 const NO_USABLE_HIVE_RECORDS = 'Nie udało się odczytać żadnego rekordu ula';
 
-function renderDashboard() {
-    const observedAt = Date.now() / 1000;
+function renderDashboard(observedAt = Date.now() / 1000) {
     const hiveCardsContainer = document.getElementById('hiveCards');
     
     if (!hiveCardsContainer) {
@@ -755,8 +754,7 @@ function replaceSensorTableRows(tbody, markup) {
     sensorTableMarkup.set(tbody, markup);
 }
 
-function renderSensorsTable() {
-    const observedAt = Date.now() / 1000;
+function renderSensorsTable(observedAt = Date.now() / 1000) {
     const tbody = document.getElementById('sensorsTable');
     if (!tbody) return;
 
@@ -1044,8 +1042,10 @@ async function refreshAllData() {
     try {
         // Ponawiaj próbę także po utracie łączności — bez danych demonstracyjnych.
         await fetchHiveData();
-        renderDashboard();
-        renderSensorsTable();
+        // All views of this snapshot use the same freshness boundary.
+        const observedAt = Date.now() / 1000;
+        renderDashboard(observedAt);
+        renderSensorsTable(observedAt);
         renderEffectorsTable();
     } catch (error) {
         logMessage("error", "Błąd odświeżania danych", error.message);

@@ -2226,6 +2226,48 @@ tests.push(['sensor table busy follows its snapshot rather than the collector he
     }
 }]);
 
+tests.push(['a single refresh gives cards and sensor rows the same freshness instant', async () => {
+    const savedFetch = sandbox.fetch;
+    const savedCollector = elements.collectorStatus;
+    const savedProgress = elements.connectionProgress;
+    const savedRender = vm.runInContext('renderDashboard', sandbox);
+    const sampledAt = 1765000000000;
+    const freshSeconds = vm.runInContext('CONFIG.hiveFreshnessSeconds', sandbox);
+    let now = sampledAt + freshSeconds * 1000;
+    sandbox.Date = class extends Date { static now() { return now; } };
+    sandbox.advanceClock = () => { now += 1000; };
+    elements.collectorStatus = {style: {}};
+    elements.connectionProgress = {style: {}};
+    try {
+        sandbox.fetch = async url => ({ok: true, json: async () => url.includes('endpoint=health')
+            ? {collector: 'connected', mode: 'live'}
+            : {hives: {H1: {temp: 0, online: true, last_seen: sampledAt / 1000}}}});
+        sandbox.originalRender = savedRender;
+        vm.runInContext('renderDashboard = (...args) => { originalRender(...args); advanceClock(); }', sandbox);
+
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(elements.onlineHives.textContent, 1);
+        assert.match(elements.hiveCards.innerHTML, /status-online/);
+        assert.match(elements.sensorsTable.innerHTML, /status-online/);
+        assert.match(elements.sensorsTable.innerHTML, /0[.]0 °C/);
+
+        await vm.runInContext('refreshAllData()', sandbox);
+        assert.equal(elements.onlineHives.textContent, 0);
+        assert.match(elements.hiveCards.innerHTML, /NIEAKTUALNY ODCZYT/);
+        assert.match(elements.sensorsTable.innerHTML, /NIEAKTUALNY ODCZYT/);
+    } finally {
+        vm.runInContext('renderDashboard = originalRender', sandbox);
+        delete sandbox.originalRender;
+        delete sandbox.advanceClock;
+        delete sandbox.Date;
+        sandbox.fetch = savedFetch;
+        if (savedCollector === undefined) delete elements.collectorStatus;
+        else elements.collectorStatus = savedCollector;
+        if (savedProgress === undefined) delete elements.connectionProgress;
+        else elements.connectionProgress = savedProgress;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
