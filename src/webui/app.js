@@ -384,6 +384,7 @@ async function fetchHiveData() {
                     audio_dominant_freq: toFiniteNumber(row.audio_dominant_freq),
                     swarm_probability: normalizeSwarmProbability(toFiniteNumber(row.swarm_probability)),
                     timestamp,
+                    reportedOnline: typeof row.is_online === 'boolean' ? row.is_online : null,
                     is_online: isCurrent(row.is_online, timestamp),
                     connectionUnconfirmed: isUnconfirmed(row.is_online, timestamp)
                 };
@@ -403,6 +404,7 @@ async function fetchHiveData() {
                     co2_available: false,
                     voc_idx: toFiniteNumber(hive.voc),
                     motion_detected: hive.motion ?? null,
+                    reportedOnline: typeof hive.online === 'boolean' ? hive.online : null,
                     is_online: online,
                     connectionUnconfirmed: isUnconfirmed(hive.online, lastSeen),
                     audio_dominant_freq: toFiniteNumber(hive.audio?.freq),
@@ -498,8 +500,13 @@ function formatSensorReading(value, decimals) {
 }
 
 function isHiveConnectionUnconfirmed(hive, observedAt) {
-    if (hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean') return true;
     const sampleTime = normalizeSampleTimestamp(hive.timestamp);
+    // Keep what the collector actually reported separate from age at ingestion.
+    if (hive.reportedOnline !== undefined) {
+        return typeof hive.reportedOnline !== 'boolean'
+            || (hive.reportedOnline === true && (sampleTime === null || sampleTime > observedAt));
+    }
+    if (hive.connectionUnconfirmed === true || typeof hive.is_online !== 'boolean') return true;
     // A clock correction can move a previously confirmed sample into the future.
     return hive.is_online === true && sampleTime !== null && sampleTime > observedAt;
 }
@@ -511,7 +518,8 @@ function hiveConnectionStatus(hive, observedAt = Date.now() / 1000) {
     // A cached record can age out between the collector read and a later render.
     const sampleTime = normalizeSampleTimestamp(hive.timestamp);
     const expired = sampleTime !== null && observedAt - sampleTime > CONFIG.hiveFreshnessSeconds;
-    return hive.is_online && !expired
+    const reportedOnline = hive.reportedOnline === undefined ? hive.is_online : hive.reportedOnline;
+    return reportedOnline === true && !expired
         ? { className: 'status-online', label: 'ONLINE' }
         : { className: 'status-offline', label: 'OFFLINE' };
 }

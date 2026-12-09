@@ -1658,6 +1658,47 @@ tests.push(['a cached online sample is unconfirmed after the local clock moves b
 }]);
 
 
+tests.push(['cached records initially ahead of the clock are re-evaluated without a new read', async () => {
+    const sampledAt = 1765000000000;
+    let now = sampledAt - 1000;
+    const modal = elements.hiveDetailsModal;
+    delete elements.hiveDetailsModal;
+    sandbox.Date = class extends Date { static now() { return now; } };
+    try {
+        for (const payload of [
+            { hives: { FICT: { temp: 0, online: true, last_seen: sampledAt / 1000 }, OFF: { online: false, last_seen: sampledAt / 1000 }, UNTIMED: { online: true, last_seen: null } } },
+            [{ hive_id: 'FICT', temperature: 0, is_online: true, timestamp: sampledAt / 1000 }, { hive_id: 'OFF', is_online: false, timestamp: sampledAt / 1000 }, { hive_id: 'UNTIMED', is_online: true, timestamp: null }],
+        ]) {
+            now = sampledAt - 1000;
+            sandbox.apiFixture = payload;
+            await vm.runInContext('fetchHiveData()', sandbox);
+            const observe = () => {
+                vm.runInContext('renderDashboard(); renderSensorsTable(); viewHiveDetails("FICT")', sandbox);
+                return { cards: elements.hiveCards.innerHTML, rows: elements.sensorsTable.innerHTML, details: sandbox.lastAlert };
+            };
+            let view = observe();
+            assert.match(view.details, /NIEPOTWIERDZONY/);
+            assert.equal(elements.onlineHives.textContent, 0);
+            now = sampledAt;
+            view = observe();
+            assert.match(view.details, /ONLINE/);
+            assert.match(view.cards, /status-online/);
+            assert.match(view.rows, /status-online/);
+            assert.match(view.cards, /OFFLINE/);
+            assert.equal(elements.onlineHives.textContent, 1);
+            assert.match(elements.summaryCoverage.textContent, /Ule bez potwierdzonego statusu: 1/);
+            assert.equal(elements.avgTemp.textContent, '0.0');
+            now += vm.runInContext('CONFIG.hiveFreshnessSeconds', sandbox) * 1000 + 1000;
+            view = observe();
+            assert.match(view.details, /OFFLINE/);
+            assert.equal(elements.onlineHives.textContent, 0);
+        }
+    } finally {
+        delete sandbox.Date;
+        if (modal) elements.hiveDetailsModal = modal;
+    }
+}]);
+
 tests.push(['a rejected hive read without error details clears the current summary and can recover', async () => {
     const goodFetch = sandbox.fetch;
     try {
