@@ -262,6 +262,8 @@ function updateConnectionStatus(connected) {
             message = AppState.hiveSnapshotPartial
                 ? 'Niepełna odpowiedź: brak rekordu tego ula. Poniżej są odczyty z chwili otwarcia.'
                 : 'Pełna odpowiedź nie zawiera tego ula. Poniżej są odczyty z chwili otwarcia.';
+        } else if (AppState.openedHiveDetailsId !== null && AppState.hiveSnapshotPartial === true) {
+            message = 'Niepełna odpowiedź zawiera rekord tego ula. Poniżej są odczyty z chwili otwarcia. Otwórz szczegóły ponownie, aby sprawdzić odebrane dane.';
         } else {
             message = 'Nadeszła nowsza odpowiedź kolektora. Otwórz szczegóły ponownie, aby sprawdzić najnowsze dane.';
         }
