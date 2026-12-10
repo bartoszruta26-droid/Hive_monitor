@@ -777,7 +777,16 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
         : '--');
 
     const sum = values => values.reduce((total, value) => total + value, 0);
-    const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
+    const average = values => {
+        if (!values.length) return '--';
+        const total = sum(values);
+        // Finite inputs can overflow when added before division. Scaling first
+        // keeps the fallback mean within the range of the original readings.
+        if (Number.isFinite(total)) return (total / values.length).toFixed(1);
+        const scale = values.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+        const scaledMean = values.reduce((total, value) => total + value / scale, 0) / values.length;
+        return (scaledMean * scale).toFixed(1);
+    };
     setMetric(avgTempEl, average(temperatures));
     setMetric(avgHumidityEl, average(humidities));
     setMetric(totalWeightEl, weights.length && !weightTotalUnavailable ? totalWeight.toFixed(2) : '--');
