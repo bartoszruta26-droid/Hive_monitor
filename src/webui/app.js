@@ -700,6 +700,10 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const noCO2Reading = hives.filter(hive =>
         hive.co2_available === true && co2Reading(hive.co2_available, hive.co2_eq) === null
     ).length;
+    const noSensorReading = hives.filter(hive => !hiveHasSensorReadings(
+        hive, co2Reading(hive.co2_available, hive.co2_eq), motionReading(hive.motion_detected),
+        audioReading(hive.audio_dominant_freq), swarmReading(hive.swarm_probability)
+    )).length;
     const hasSnapshot = AppState.hiveSnapshotAvailable || hives.length > 0;
     const coverageEl = document.getElementById('summaryCoverage');
     const unknownConnections = hives.filter(hive => isHiveConnectionUnconfirmed(hive, observedAt)).length;
@@ -754,6 +758,8 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
             ? `Wśród aktualnych temperatur próg przekracza: ${freshTempAlertCount} z ${freshTempCount}.`
             : 'Brak odczytów temperatury z aktualnym czasem.') : '',
         noCO2Reading ? `Potwierdzony czujnik CO₂ bez odczytu (liczba uli): ${noCO2Reading}.` : '',
+        noSensorReading > 0 && noSensorReading < hives.length
+            ? `Bez odczytów sensorów: ${noSensorReading} z ${hives.length} odebranych uli.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
