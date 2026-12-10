@@ -2720,6 +2720,37 @@ tests.push(['overview counts only confirmed CO2 sensors with missing readings an
     }
 }]);
 
+tests.push(['overview counts empty records separately from auxiliary-only or zero readings', () => {
+    const now = 1765000000;
+    const prior = vm.runInContext('AppState.hives', sandbox);
+    sandbox.emptyCoverageFixture = [
+        { hive_id: 'P', temperature: 0, timestamp: now },
+        { hive_id: 'B', battery_level: 0, timestamp: now },
+        { hive_id: 'R', motion_detected: false, timestamp: now },
+        { hive_id: 'C', co2_available: true, co2_eq: null, timestamp: now },
+        { hive_id: 'E', timestamp: now },
+    ];
+    try {
+        const refresh = () => vm.runInContext(
+            'AppState.hives = emptyCoverageFixture; updateSummaryMetrics(' + now + ')', sandbox);
+        refresh();
+        assert.equal(elements.avgTemp.textContent, '0.0');
+        assert.match(elements.summaryCoverage.textContent, /Bez odczytów sensorów: 2 z 5 odebranych uli/);
+        assert.match(elements.summaryCoverage.textContent, /Potwierdzony czujnik CO₂ bez odczytu \(liczba uli\): 1/);
+        sandbox.emptyCoverageFixture[3].co2_eq = 620;
+        refresh();
+        assert.match(elements.summaryCoverage.textContent, /Bez odczytów sensorów: 1 z 5 odebranych uli/);
+        sandbox.emptyCoverageFixture[4].weight = 0;
+        refresh();
+        assert.doesNotMatch(elements.summaryCoverage.textContent, /Bez odczytów sensorów:/);
+    } finally {
+        sandbox.beforeEmptyCoverage = prior;
+        vm.runInContext('AppState.hives = beforeEmptyCoverage', sandbox);
+        delete sandbox.beforeEmptyCoverage;
+        delete sandbox.emptyCoverageFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
