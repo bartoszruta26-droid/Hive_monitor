@@ -758,7 +758,7 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
             ? `Wśród aktualnych temperatur próg przekracza: ${freshTempAlertCount} z ${freshTempCount}.`
             : 'Brak odczytów temperatury z aktualnym czasem.') : '',
         noCO2Reading ? `Potwierdzony czujnik CO₂ bez odczytu (liczba uli): ${noCO2Reading}.` : '',
-        noSensorReading > 0 && noSensorReading < hives.length
+        noSensorReading > 0
             ? `Bez odczytów sensorów: ${noSensorReading} z ${hives.length} odebranych uli.` : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
