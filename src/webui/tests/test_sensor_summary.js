@@ -2751,6 +2751,26 @@ tests.push(['overview counts empty records separately from auxiliary-only or zer
     }
 }]);
 
+tests.push(['overview counts all empty received records but does not count a missing snapshot', () => {
+    const prior = vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable]', sandbox);
+    sandbox.fullEmptyFixture = [{hive_id: 'P'}, {hive_id: 'Q'}];
+    try {
+        vm.runInContext('AppState.hives = fullEmptyFixture; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics(1000)', sandbox);
+        assert.match(elements.summaryCoverage.textContent, /Bez odczytów sensorów: 2 z 2 odebranych uli/);
+        assert.equal(elements.avgTemp.textContent, '--');
+        vm.runInContext('AppState.hives = []; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics(1000)', sandbox);
+        assert.doesNotMatch(elements.summaryCoverage.textContent, /Bez odczytów sensorów:/);
+        assert.match(elements.summaryCoverage.textContent, /nie zwrócił żadnego ula/);
+        vm.runInContext('AppState.hiveSnapshotAvailable = false; updateSummaryMetrics(1000)', sandbox);
+        assert.doesNotMatch(elements.summaryCoverage.textContent, /Bez odczytów sensorów:/);
+    } finally {
+        sandbox.beforeFullEmpty = prior;
+        vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable] = beforeFullEmpty', sandbox);
+        delete sandbox.beforeFullEmpty;
+        delete sandbox.fullEmptyFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
