@@ -434,6 +434,8 @@ tests.push(['sensor table lists confirmed CO₂ without requiring another sensor
         vm.runInContext('renderSensorsTable()', sandbox);
         assert.doesNotMatch(elements.sensorsTable.innerHTML, /CO2-TEST/);
         assert.match(elements.sensorsTable.innerHTML, /Brak rzeczywistych odczytów/);
+        assert.equal(elements.sensorsTable.innerHTML.includes('Potwierdzony czujnik CO₂ bez odczytu'),
+            available === true);
     }
 }]);
 
