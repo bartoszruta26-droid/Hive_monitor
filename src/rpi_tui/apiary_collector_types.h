@@ -49,6 +49,7 @@ struct HiveData {
     float temperature = 0.0f;           // Temperatura [°C]
     float humidity = 0.0f;              // Wilgotność [%RH]
     float weight = 0.0f;                // Waga [kg]
+    bool weight_calibrated_available = false; // sender supplied calibrated kg
     int battery_level = 0;              // Poziom baterii [%]
     int co2_eq = 0;                     // CO2 equivalent [ppm]
     int voc_idx = 0;                    // VOC index [index]

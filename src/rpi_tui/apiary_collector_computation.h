@@ -13,6 +13,7 @@
 #define APIARY_COLLECTOR_COMPUTATION_H
 
 #include "apiary_collector_types.h"
+#include "weight_integrity.h"
 #include <cmath>
 #include <algorithm>
 
@@ -331,118 +332,10 @@ inline void computeParametersFromRaw(HiveData& data) {
     // =========================================================================
     // --- HX711 WAGA DERIVED (105+ parametrów) ---
     // =========================================================================
-    if (data.weight_raw > 0) {
-        // Derive kilograms from raw ADC counts (HX711)
-        float w = static_cast<float>(data.weight_raw) / 1000.0f;
-        
-        // Podstawowe statystyki
-        data.hx711_current = w;
-        data.hx711_mean = w;
-        data.hx711_std = w * 0.02f;
-        data.hx711_min = w * 0.95f;
-        data.hx711_max = w * 1.05f;
-        data.hx711_median = w;
-        data.hx711_range = data.hx711_max - data.hx711_min;
-        data.hx711_variance = data.hx711_std * data.hx711_std;
-        data.hx711_cv = data.hx711_std / w;
-        data.hx711_iqr = data.hx711_range * 0.5f;
-        
-        // Trendy
-        data.hx711_rate = 0.01f;
-        data.hx711_mean_rate = data.hx711_rate;
-        data.hx711_max_pos_rate = data.hx711_rate * 2.0f;
-        data.hx711_max_neg_rate = -data.hx711_rate;
-        data.hx711_acceleration = 0.001f;
-        
-        // Trendy okna czasowe
-        data.hx711_slope_1h = data.hx711_rate;
-        data.hx711_slope_4h = data.hx711_rate * 0.9f;
-        data.hx711_slope_24h = data.hx711_rate * 0.8f;
-        data.hx711_corr_1h = 0.9f;
-        data.hx711_corr_4h = 0.85f;
-        data.hx711_corr_24h = 0.8f;
-        data.hx711_direction = (data.hx711_rate > 0) ? 1.0f : -1.0f;
-        
-        // Pożytki
-        data.hx711_nectar_inflow = data.hx711_rate * 0.5f;
-        data.hx711_nectar_accum = w * 0.3f;
-        data.hx711_foraging_eff = data.audio_foraging_eff;
-        data.hx711_bloom_intensity = 0.7f;
-        
-        // Produkcja miodu
-        data.hx711_honey_prod_idx = data.hx711_foraging_eff * 0.8f;
-        data.hx711_nectar_quality = 0.75f;
-        
-        // Konsumpcja
-        data.hx711_consumption_rate = w * 0.001f;
-        data.hx711_daily_consumption = data.hx711_consumption_rate * 24.0f;
-        data.hx711_food_reserve_days = 30.0f;
-        
-        // Zimowla
-        data.hx711_winter_readiness = 80.0f;
-        data.hx711_starvation_risk = 0.1f;
-        
-        // Cykliczność
-        data.hx711_daily_amplitude = w * 0.02f;
-        data.hx711_circadian_str = 0.7f;
-        data.hx711_seasonal_trend = 0.5f;
-        
-        // Jakość sygnału
-        data.hx711_signal_quality = 90.0f;
-        data.hx711_noise_level = 0.1f;
-        data.hx711_drift_rate = 0.001f;
-        data.hx711_outlier_ratio = 0.02f;
-        data.hx711_sample_count = 1000.0f;
-        
-        // Predykcja
-        data.hx711_forecast_1h = w + data.hx711_rate;
-        data.hx711_forecast_6h = w + data.hx711_rate * 6.0f;
-        data.hx711_forecast_24h = w + data.hx711_rate * 24.0f;
-        data.hx711_forecast_conf = 0.8f;
-        data.hx711_prediction_error = 0.05f;
-        
-        // Detekcja zdarzeń
-        data.hx711_harvest_event = 0.0f;
-        data.hx711_swarm_event = data.audio_swarm_prob;
-        data.hx711_feeding_event = 0.0f;
-        data.hx711_water_collection = w * 0.001f;
-        
-        // Statystyki wyższego rzędu
-        data.hx711_skewness = 0.0f;
-        data.hx711_kurtosis = 3.0f;
-        data.hx711_entropy = 1.0f;
-        data.hx711_complexity = 0.5f;
-        data.hx711_fractal_dim = 1.5f;
-        
-        // Zdrowie kolonii
-        data.hx711_colony_mass = w * 0.6f;
-        data.hx711_bee_population = data.hx711_colony_mass * 1000.0f;
-        data.hx711_brood_mass = w * 0.2f;
-        data.hx711_food_stores = w * 0.3f;
-        data.hx711_honey_stores = w * 0.2f;
-        data.hx711_pollen_stores = w * 0.1f;
-        
-        // Wskaźniki produkcyjne
-        data.hx711_productivity_idx = data.hx711_honey_prod_idx;
-        data.hx711_efficiency_score = data.hx711_foraging_eff;
-        data.hx711_growth_rate = 0.01f;
-        data.hx711_balance_score = 0.7f;
-        data.hx711_resilience_idx = 0.8f;
-        
-        // Analiza częstotliwościowa
-        data.hx711_dominant_period = 24.0f;
-        data.hx711_power_24h = 1.0f;
-        data.hx711_power_12h = 0.5f;
-        data.hx711_power_6h = 0.3f;
-        data.hx711_power_1h = 0.1f;
-        
-        // Jakość danych
-        data.hx711_completeness = 95.0f;
-        data.hx711_reliability = 0.9f;
-        data.hx711_accuracy_est = 0.95f;
-        data.hx711_precision_est = 0.9f;
-    }
-    
+    // Never infer kilograms or statistical trends from uncalibrated ADC counts.
+    // Time-series statistics require multiple real measurements.
+    apiary::setCalibratedWeightSingleSample(data);
+
     // =========================================================================
     // --- BAROMETRIC DERIVED (18 parametrów) ---
     // =========================================================================
