@@ -2821,6 +2821,32 @@ tests.push(['mean temperature stays finite when the intermediate sum overflows',
     }
 }]);
 
+tests.push(['weight summary recovers a finite signed total after intermediate overflow', () => {
+    const prior = vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable]', sandbox);
+    const max = Number.MAX_VALUE;
+    try {
+        for (const [weights, expected] of [
+            [[max, max, -max], max],
+            [[max, max, -max, -max], 0],
+            [[-max, -max, max], -max],
+            [[max, max, -max, max], null],
+        ]) {
+            sandbox.signedWeightFixture = weights.map(weight => ({weight}));
+            vm.runInContext(
+                'AppState.hives = signedWeightFixture; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics()', sandbox
+            );
+            assert.equal(elements.totalWeight.textContent, expected === null ? '--' : expected.toFixed(2));
+            assert.equal(elements.summaryCoverage.textContent.includes('Łączna waga poza zakresem obliczeń'),
+                expected === null);
+        }
+    } finally {
+        sandbox.beforeSignedWeight = prior;
+        vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable] = beforeSignedWeight', sandbox);
+        delete sandbox.beforeSignedWeight;
+        delete sandbox.signedWeightFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
