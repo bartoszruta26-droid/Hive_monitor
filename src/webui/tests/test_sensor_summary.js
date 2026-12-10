@@ -2696,6 +2696,30 @@ tests.push(['details distinguish a reported CO2 sensor with missing data from un
     }
 }]);
 
+tests.push(['overview counts only confirmed CO2 sensors with missing readings and clears recovered coverage', () => {
+    const now = 1765000000;
+    sandbox.co2CoverageFixture = [
+        { hive_id: 'A', co2_available: true, co2_eq: null, temperature: 0, timestamp: now },
+        { hive_id: 'B', co2_available: true, co2_eq: 0, timestamp: now },
+        { hive_id: 'C', co2_available: true, co2_eq: 634.5, timestamp: now },
+        { hive_id: 'D', co2_eq: 501, timestamp: now },
+        { hive_id: 'E', co2_available: false, co2_eq: 555, timestamp: now },
+    ];
+    try {
+        const refresh = () => vm.runInContext(
+            'AppState.hives = co2CoverageFixture; updateSummaryMetrics(' + now + ')', sandbox);
+        refresh();
+        assert.equal(elements.avgTemp.textContent, '0.0');
+        assert.match(elements.summaryCoverage.textContent, /Potwierdzony czujnik CO₂ bez odczytu \(liczba uli\): 2\./);
+        sandbox.co2CoverageFixture[0].co2_eq = 620;
+        sandbox.co2CoverageFixture[1].co2_eq = 621;
+        refresh();
+        assert.doesNotMatch(elements.summaryCoverage.textContent, /Potwierdzony czujnik CO₂ bez odczytu/);
+    } finally {
+        delete sandbox.co2CoverageFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
