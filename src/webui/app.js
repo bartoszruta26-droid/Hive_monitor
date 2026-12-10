@@ -690,7 +690,14 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const temperatures = readings('temperature');
     const humidities = readings('humidity').filter(value => normalizePercentage(value) !== null);
     const weights = readings('weight');
-    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    let totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    if (!Number.isFinite(totalWeight)) {
+        // Signed readings can cancel. Only flag the total if it remains out of
+        // range after avoiding overflow in the intermediate addition.
+        const scale = weights.reduce((maximum, weight) => Math.max(maximum, Math.abs(weight)), 0);
+        const scaledTotal = weights.reduce((sum, weight) => sum + weight / scale, 0);
+        totalWeight = scaledTotal * scale;
+    }
     const weightTotalUnavailable = weights.length > 0 && !Number.isFinite(totalWeight);
     const hasSummaryReadings = temperatures.length + humidities.length + weights.length > 0;
     const sampleCoverage = [
