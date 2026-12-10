@@ -146,7 +146,11 @@ function loadLocalPreferences() {
         if (stored) {
             const parsed = JSON.parse(stored);
             if (parsed && typeof parsed === 'object') {
-                Object.assign(CONFIG.settings, parsed);
+                const { alertThreshold, ...preferences } = parsed;
+                Object.assign(CONFIG.settings, preferences);
+                if (Number.isFinite(alertThreshold)) {
+                    CONFIG.settings.alertThreshold = alertThreshold;
+                }
                 const seconds = Number(CONFIG.settings.refreshInterval);
                 if (Number.isFinite(seconds)) {
                     CONFIG.refreshInterval = Math.min(300, Math.max(5, seconds)) * 1000;
@@ -1037,9 +1041,14 @@ function initSettings() {
         form.addEventListener('submit', function(e) {
             e.preventDefault();
             
+            const threshold = document.getElementById('alertThreshold')?.valueAsNumber;
+            if (!Number.isFinite(threshold)) {
+                alert('Podaj poprawny próg alarmowy temperatury. Ustawień nie zapisano.');
+                return;
+            }
             CONFIG.settings.refreshInterval = Math.min(300, Math.max(5, parseInt(document.getElementById('refreshInterval').value, 10) || 10));
             CONFIG.refreshInterval = CONFIG.settings.refreshInterval * 1000;
-            CONFIG.settings.alertThreshold = parseFloat(document.getElementById('alertThreshold').value);
+            CONFIG.settings.alertThreshold = threshold;
             
             // Zapisz konfigurację do backendu
             saveLocalPreferences();

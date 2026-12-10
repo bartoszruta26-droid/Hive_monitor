@@ -2847,6 +2847,57 @@ tests.push(['weight summary recovers a finite signed total after intermediate ov
     }
 }]);
 
+tests.push(['a missing or invalid saved temperature threshold does not hide an alert', () => {
+    const initial = vm.runInContext('CONFIG.settings.alertThreshold', sandbox);
+    try {
+        for (const invalid of [null, '', 'not a temperature', false]) {
+            sandbox.localStorage = { getItem() { return JSON.stringify({alertThreshold: invalid}); } };
+            vm.runInContext('loadLocalPreferences()', sandbox);
+            assert.equal(vm.runInContext('CONFIG.settings.alertThreshold', sandbox), initial);
+            assert.equal(observe([{temperature: initial + 1}]).alertsCount, 1);
+            assert.equal(observe([{temperature: initial}]).alertsCount, 0);
+        }
+        sandbox.localStorage = { getItem() { return JSON.stringify({alertThreshold: 0}); } };
+        vm.runInContext('loadLocalPreferences()', sandbox);
+        assert.equal(vm.runInContext('CONFIG.settings.alertThreshold', sandbox), 0);
+        assert.equal(observe([{temperature: 1}]).alertsCount, 1);
+    } finally {
+        sandbox.beforeAlertThreshold = initial;
+        vm.runInContext('CONFIG.settings.alertThreshold = beforeAlertThreshold', sandbox);
+        delete sandbox.beforeAlertThreshold;
+        delete sandbox.localStorage;
+    }
+}]);
+
+tests.push(['an empty threshold leaves the previous local settings and alert count intact', () => {
+    let save;
+    const initial = vm.runInContext('[CONFIG.settings.alertThreshold, CONFIG.settings.refreshInterval, CONFIG.refreshInterval]', sandbox);
+    elements.settingsForm = { addEventListener(name, callback) { if (name === 'submit') save = callback; } };
+    elements.refreshInterval = { value: '45' };
+    elements.alertThreshold = { value: '', valueAsNumber: NaN };
+    const writes = [];
+    sandbox.localStorage = { setItem(...args) { writes.push(args); } };
+    try {
+        vm.runInContext('initSettings()', sandbox);
+        sandbox.performance = { now() { return 1000; } };
+        sandbox.setInterval = () => 1;
+        save({preventDefault() {}});
+        assert.deepEqual(writes, []);
+        assert.equal(vm.runInContext('CONFIG.settings.alertThreshold', sandbox), initial[0]);
+        assert.equal(vm.runInContext('CONFIG.settings.refreshInterval', sandbox), initial[1]);
+        assert.equal(observe([{temperature: initial[0] + 1}]).alertsCount, 1);
+        assert.match(sandbox.lastAlert, /Ustawień nie zapisano/);
+    } finally {
+        sandbox.beforeAlertSettings = initial;
+        vm.runInContext('[CONFIG.settings.alertThreshold, CONFIG.settings.refreshInterval, CONFIG.refreshInterval] = beforeAlertSettings', sandbox);
+        delete sandbox.beforeAlertSettings;
+        delete sandbox.localStorage;
+        delete sandbox.performance;
+        delete sandbox.setInterval;
+        for (const id of ['settingsForm', 'refreshInterval', 'alertThreshold']) delete elements[id];
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
