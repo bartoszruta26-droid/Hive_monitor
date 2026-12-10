@@ -2801,6 +2801,26 @@ tests.push(['summary does not display a non-finite weight total from finite read
     }
 }]);
 
+tests.push(['mean temperature stays finite when the intermediate sum overflows', () => {
+    const prior = vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable]', sandbox);
+    const max = Number.MAX_VALUE;
+    try {
+        for (const [values, expected] of [
+            [[max, max], max], [[-max, -max], -max],
+            [[max, max, -max, -max], 0], [[0, 0], 0], [[null, 0], 0]
+        ]) {
+            sandbox.temperatureRangeFixture = values.map(temperature => ({temperature}));
+            vm.runInContext('AppState.hives = temperatureRangeFixture; updateSummaryMetrics()', sandbox);
+            assert.equal(elements.avgTemp.textContent, expected.toFixed(1));
+        }
+    } finally {
+        sandbox.beforeTemperatureRange = prior;
+        vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable] = beforeTemperatureRange', sandbox);
+        delete sandbox.beforeTemperatureRange;
+        delete sandbox.temperatureRangeFixture;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {
