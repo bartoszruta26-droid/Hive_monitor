@@ -800,6 +800,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
 
     const sensors = [];
     let hivesWithoutReadings = 0;
+    let hivesWithoutCO2Reading = 0;
     let hivesWithStaleReadings = 0;
     let hivesWithUnconfirmedReadingTime = 0;
     AppState.hives.forEach(hive => {
@@ -812,6 +813,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
         if (normalizePercentage(hive.battery_level) !== null) sensors.push({ id: `BAT-${hive.hive_id}`, type: 'Bateria', hive: hive.hive_id, value: `${hive.battery_level} %`, status, lastRead });
         const co2 = co2Reading(hive.co2_available, hive.co2_eq);
         if (co2 !== null) sensors.push({ id: `CO2-${hive.hive_id}`, type: 'CO₂', hive: hive.hive_id, value: co2, status, lastRead });
+        else if (hive.co2_available === true) hivesWithoutCO2Reading++;
         if (Number.isFinite(hive.voc_idx)) sensors.push({ id: `VOC-${hive.hive_id}`, type: 'Indeks VOC', hive: hive.hive_id, value: String(hive.voc_idx), status, lastRead });
         const audio = audioReading(hive.audio_dominant_freq);
         if (audio !== null) sensors.push({ id: `AUDIO-${hive.hive_id}`, type: 'Częstotliwość dźwięku', hive: hive.hive_id, value: audio, status, lastRead });
@@ -835,9 +837,11 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
     const noReadingCoverage = hivesWithoutReadings > 0
         ? `Bez odczytów sensorów: ${hivesWithoutReadings} z ${AppState.hives.length} odebranych uli.`
         : '';
-    const coverageRow = noReadingCoverage
-        ? `<tr><td colspan="6">${noReadingCoverage}</td></tr>`
+    const missingCO2 = hivesWithoutCO2Reading > 0
+        ? `Potwierdzony czujnik CO₂ bez odczytu (liczba uli): ${hivesWithoutCO2Reading}.`
         : '';
+    const coverageRow = [noReadingCoverage, missingCO2].filter(Boolean)
+        .map(message => `<tr><td colspan="6">${message}</td></tr>`).join('');
     if (sensors.length === 0) {
         const message = AppState.hives.length > 0
             ? (partial ? 'Brak odczytów sensorów w odebranej części danych' : 'Brak rzeczywistych odczytów sensorów')
@@ -848,7 +852,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
                     : AppState.hiveSnapshotReadFailed
                         ? 'Nie udało się odczytać danych z kolektora'
                         : 'Oczekiwanie na dane kolektora';
-        announceSensorTableStatus([message + ".", noReadingCoverage].filter(Boolean).join(" "));
+        announceSensorTableStatus([message + ".", noReadingCoverage, missingCO2].filter(Boolean).join(" "));
         replaceSnapshotMarkup(tbody, warningRow + coverageRow + `<tr><td colspan="6" style="text-align:center;color:#666;">${message}</td></tr>`);
         return;
     }
@@ -860,6 +864,7 @@ function renderSensorsTable(observedAt = Date.now() / 1000) {
             ? `Odczyty bez wiarygodnego czasu (liczba uli): ${hivesWithUnconfirmedReadingTime}.`
             : '',
         noReadingCoverage,
+        missingCO2,
     ].filter(Boolean).join(' ');
     announceSensorTableStatus(status);
     replaceSnapshotMarkup(tbody, warningRow + coverageRow + sensors.map(sensor => `
