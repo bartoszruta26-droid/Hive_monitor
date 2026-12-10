@@ -25,8 +25,8 @@
 #include <SPI.h>
 #include <UIPEthernet.h>
 #include <DHT.h>
-#include <ArduinoJson.h>
 #include <Wire.h>
+#include <string.h>
 
 // ==================== KONFIGURACJA PINÓW ====================
 // Ethernet SPI
@@ -57,7 +57,7 @@ byte mac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xED };
 IPAddress ip(192, 168, 1, 100);
 IPAddress gateway(192, 168, 1, 1);
 IPAddress subnet(255, 255, 255, 0);
-UIPEthernetServer server(8080);
+UIPServer server(8080);
 
 // ==================== OBIEKTY ====================
 DHT dht(DHT_PIN, DHT22);
@@ -95,6 +95,10 @@ const uint8_t MAX_CONSECUTIVE_FAILURES = 5;  // Reset sensor after this many fai
 
 unsigned long lastSensorRead = 0;
 const unsigned long SENSOR_INTERVAL = 1000;  // 1 sekunda
+// Heater interlock: a positive duty requires a recent, valid DHT22 sample.
+bool dhtTemperatureValid = false;
+unsigned long lastDhtGoodAt = 0;
+const unsigned long DHT_MAX_AGE_MS = 5000;
 unsigned long lastHeartbeat = 0;
 const unsigned long HEARTBEAT_INTERVAL = 10000;  // 10 sekund
 
@@ -124,7 +128,8 @@ struct RawSensorData {
 } sensors;
 
 long weightOffset = 0;
-float weightScale = 1.0;
+bool weightAvailable = false;
+const long HX711_TIMEOUT = 2147483647L;
 bool sgpConnected = false;
 
 // Bufor wejściowy dla komend USB
@@ -137,7 +142,8 @@ int cmdIndex = 0;
 // ============================================================================
 
 uint16_t getFreeRam() {
-  extern int __heap_start, *__brkval;\n  int v;
+  extern int __heap_start, *__brkval;
+  int v;
   return (int)&v - (__brkval == 0 ? (int)&__heap_start : (int)__brkval);
 }
 
@@ -146,9 +152,9 @@ uint16_t getFreeRam() {
  */
 void debugPrint(const char* prefix, const String& message) {
   if (DEBUG_ENABLED) {
-    Serial.print("[");
+    Serial.print(F("["));
     Serial.print(prefix);
-    Serial.print("] ");
+    Serial.print(F("] "));
     Serial.println(message);
   }
 }
@@ -162,11 +168,11 @@ void logError(const char* component, const char* message) {
   
   snprintf(errorBuffer, ERROR_BUFFER_SIZE, "%s: %s", component, message);
   
-  Serial.print("[ERR #");
+  Serial.print(F("[ERR #"));
   Serial.print(errorCount);
-  Serial.print("] ");
+  Serial.print(F("] "));
   Serial.print(component);
-  Serial.print(": ");
+  Serial.print(F(": "));
   Serial.println(message);
 }
 
@@ -176,11 +182,11 @@ void logError(const char* component, const char* message) {
 void logWarning(const char* component, const char* message) {
   warningCount++;
   
-  Serial.print("[WARN #");
+  Serial.print(F("[WARN #"));
   Serial.print(warningCount);
-  Serial.print("] ");
+  Serial.print(F("] "));
   Serial.print(component);
-  Serial.print(": ");
+  Serial.print(F(": "));
   Serial.println(message);
 }
 
@@ -250,14 +256,17 @@ bool initEthernet() {
   
   // UIPEthernet nie wymaga Ethernet.init() - CS jest ustawiany w begin()
   
-  int ret = Ethernet.begin(mac, ip, gateway, subnet);
+  Ethernet.begin(mac, ip, gateway, subnet);
   delay(1500);
-  
-  if (ret == 0) {
-    logError("ETH", "Nie wykryto sprzetu lub brak polaczenia!");
+
+  // UIPEthernet w trybie statycznego IP zwraca void z begin().
+  // Weryfikujemy konfigurację adresu i stan łącza zamiast sprawdzać kod zwrotny.
+  IPAddress assignedIP = Ethernet.localIP();
+  if (assignedIP != ip) {
+    logError("ETH", "Nie udalo sie ustawic statycznego adresu IP");
     return false;
   }
-  
+
   // Sprawdzenie linku przez odczyt statusu
   uint8_t linkStatus = Ethernet.linkStatus();
   if (linkStatus == 0) {
@@ -265,7 +274,7 @@ bool initEthernet() {
     return false;
   }
   
-  Serial.print("Eth: IP = ");
+  Serial.print(F("Eth: IP = "));
   Serial.println(Ethernet.localIP());
   
   server.begin();
@@ -284,13 +293,13 @@ void initHX711() {
   delay(100);
   
   long offset = readHX711Raw();
-  if (offset == 0) {
+  if (offset == HX711_TIMEOUT) {
     logError("HX711", "Failed to initialize - check wiring");
     sensorErrors.hx711_errors = MAX_CONSECUTIVE_FAILURES;
   } else {
     weightOffset = offset;
     resetSensorError(sensorErrors.hx711_errors);
-    Serial.print("HX711 Offset: ");
+    Serial.print(F("HX711 Offset: "));
     Serial.println(weightOffset);
   }
 }
@@ -301,7 +310,7 @@ void initHX711() {
 long readHX711Raw() {
   unsigned long timeout = millis();
   while (digitalRead(HX711_DT) && (millis() - timeout < 200));
-  if (digitalRead(HX711_DT)) return 0;
+  if (digitalRead(HX711_DT)) return HX711_TIMEOUT;
   
   long value = 0;
   for (int i = 0; i < 24; i++) {
@@ -313,6 +322,7 @@ long readHX711Raw() {
   digitalWrite(HX711_SCK, HIGH);
   digitalWrite(HX711_SCK, LOW);
   
+  if (value & 0x800000L) value -= 0x1000000L;
   return value;
 }
 
@@ -321,7 +331,7 @@ long readHX711Raw() {
  */
 long readHX711() {
   long raw = readHX711Raw();
-  return (long)((raw - weightOffset) * weightScale);
+  return raw == HX711_TIMEOUT ? HX711_TIMEOUT : raw - weightOffset;
 }
 
 /**
@@ -351,6 +361,16 @@ int readPiezo() {
  */
 void setPWM(int pin, int value, int pwmType) {
   uint8_t constrainedValue = constrain(value, 0, 255);
+  // Fail closed for heater energization if the temperature sensor is invalid
+  // or stale. A zero-duty command is always allowed as a de-energize action.
+  if (pwmType == 0 && constrainedValue > 0 &&
+      (!dhtTemperatureValid || (millis() - lastDhtGoodAt > DHT_MAX_AGE_MS))) {
+    analogWrite(HEATER_PWM, 0);
+    pwm_state.heater = 0;
+    sensors.heater_pwm = 0;
+    logWarning("HEATER", "Command rejected: DHT22 sample invalid or stale");
+    return;
+  }
   analogWrite(pin, constrainedValue);
   
   if (pwmType == 0) {
@@ -381,54 +401,11 @@ void setRelay(int relay, bool state) {
  * Odczyt SGP41 przez I2C z error handlingiem
  */
 bool readSGP41() {
-  if (!sgpConnected) {
-    sensors.co2_raw = 400 + random(0, 200);
-    sensors.voc_raw = 50 + random(0, 100);
-    return false;
-  }
-  
-  Wire.beginTransmission(0x59);
-  Wire.write((uint8_t)0x21);
-  Wire.write((uint8_t)0x08);
-  uint8_t err = Wire.endTransmission();
-  
-  if (err != 0) {
-    sensorErrors.sgp41_errors++;
-    #if DEBUG_ENABLED
-    Serial.print("[SGP41] I2C write error: ");
-    Serial.println(err);
-    #endif
-    return false;
-  }
-  
-  delay(50);
-  int available = Wire.requestFrom(0x59, (uint8_t)6);
-  
-  if (available < 6) {
-    sensorErrors.sgp41_errors++;
-    #if DEBUG_ENABLED
-    Serial.print("[SGP41] I2C read error: got ");
-    Serial.print(available);
-    Serial.println(" bytes, expected 6");
-    #endif
-    return false;
-  }
-  
-  uint8_t data[6];
-  for (int i = 0; i < 6; i++) {
-    data[i] = Wire.read();
-  }
-  
-  // Validate data
-  if (data[2] != ((data[0] * 256 + data[1]) >> 8 & 0xFF)) {
-    logWarning("SGP41", "CRC check failed for CO2");
-  }
-  
-  sensors.co2_raw = data[0] * 256 + data[1];
-  sensors.voc_raw = data[3] * 256 + data[4];
-  
-  resetSensorError(sensorErrors.sgp41_errors);
-  return true;
+  // No validated SGP41 measurement implementation yet. Do not send
+  // unsupported commands or publish fabricated gas measurements.
+  sensors.co2_raw = -1;
+  sensors.voc_raw = -1;
+  return false;
 }
 
 /**
@@ -442,15 +419,31 @@ bool readDHT22() {
     if (checkSensorHealth(sensorErrors.dht_errors, "DHT22")) {
       logWarning("DHT22", "Read failed, retrying next cycle");
     }
+    dhtTemperatureValid = false;
     sensors.temp_raw = -99.9;
     sensors.hum_raw = -99.9;
     return false;
   }
   
   resetSensorError(sensorErrors.dht_errors);
+  dhtTemperatureValid = true;
+  lastDhtGoodAt = millis();
   sensors.temp_raw = t;
   sensors.hum_raw = h;
   return true;
+}
+
+// Independent runtime interlock: de-energize an already-running heater as
+// soon as DHT22 becomes invalid or its last valid sample expires.
+void enforceHeaterSafety() {
+  const bool sampleExpired = !dhtTemperatureValid ||
+      (millis() - lastDhtGoodAt > DHT_MAX_AGE_MS);
+  if (sampleExpired && pwm_state.heater > 0) {
+    analogWrite(HEATER_PWM, 0);
+    pwm_state.heater = 0;
+    sensors.heater_pwm = 0;
+    logWarning("HEATER", "Output forced OFF: DHT22 invalid or stale");
+  }
 }
 
 /**
@@ -470,7 +463,8 @@ void readAllSensors() {
   
   // HX711
   long weightVal = readHX711();
-  if (weightVal != 0 || sensorErrors.hx711_errors == 0) {
+  weightAvailable = weightVal != HX711_TIMEOUT;
+  if (weightAvailable) {
     sensors.weight_raw = weightVal;
     resetSensorError(sensorErrors.hx711_errors);
     successCount++;
@@ -527,13 +521,13 @@ void readAllSensors() {
   // Debug: raport z czytania sensorów
   #if DEBUG_ENABLED
   if (failCount > 0) {
-    Serial.print("[SENSOR] Read: ");
+    Serial.print(F("[SENSOR] Read: "));
     Serial.print(successCount);
-    Serial.print(" OK, ");
+    Serial.print(F(" OK, "));
     Serial.print(failCount);
-    Serial.print(" failed (");
+    Serial.print(F(" failed ("));
     Serial.print(millis() - readStart);
-    Serial.println("ms)");
+    Serial.println(F("ms)"));
   }
   #endif
   
@@ -551,68 +545,88 @@ void readAllSensors() {
  * Wysyłanie danych przez USB w formacie JSON
  */
 void sendUSBData() {
-  StaticJsonDocument<512> doc;
-  
-  doc["temp"] = sensors.temp_raw;
-  doc["hum"] = sensors.hum_raw;
-  doc["weight"] = sensors.weight_raw;
-  doc["audio"] = sensors.audio_raw;
-  doc["vibration"] = sensors.vibration_raw;
-  doc["co2"] = sensors.co2_raw;
-  doc["voc"] = sensors.voc_raw;
-  doc["heater"] = sensors.heater_pwm;
-  doc["fan"] = sensors.fan_pwm;
-  doc["pump"] = sensors.pump_pwm;
-  doc["relay1"] = sensors.relay1_state;
-  doc["relay2"] = sensors.relay2_state;
-  doc["ts"] = sensors.timestamp;
-  doc["ram"] = sensors.free_ram;
-  
-  serializeJson(doc, Serial);
-  Serial.println();
+  Serial.print(F("{\"temp\":")); Serial.print(sensors.temp_raw, 1);
+  Serial.print(F(",\"hum\":")); Serial.print(sensors.hum_raw, 1);
+  Serial.print(F(",\"weight_raw\":"));
+  if (weightAvailable) Serial.print(sensors.weight_raw); else Serial.print(F("null"));
+  Serial.print(F(",\"weight_calibrated\":false"));
+  Serial.print(F(",\"audio\":")); Serial.print(sensors.audio_raw);
+  Serial.print(F(",\"vibration\":")); Serial.print(sensors.vibration_raw);
+  Serial.print(F(",\"co2\":null,\"co2_available\":false"));
+  Serial.print(F(",\"voc\":null,\"voc_available\":false"));
+  Serial.print(F(",\"heater\":")); Serial.print(sensors.heater_pwm);
+  Serial.print(F(",\"fan\":")); Serial.print(sensors.fan_pwm);
+  Serial.print(F(",\"pump\":")); Serial.print(sensors.pump_pwm);
+  Serial.print(F(",\"relay1\":")); Serial.print(sensors.relay1_state);
+  Serial.print(F(",\"relay2\":")); Serial.print(sensors.relay2_state);
+  Serial.print(F(",\"ts\":")); Serial.print(sensors.timestamp);
+  Serial.print(F(",\"ram\":")); Serial.print(sensors.free_ram);
+  Serial.println('}');
 }
 
 /**
  * Obsługa komend USB
  */
-void handleUSBCommand(String cmd) {
-  cmd.trim();
+static bool parseUSBValue(const char* input, unsigned int maximum, int& value) {
+  if (!*input) return false;
+  unsigned int parsed = 0;
+  while (*input) {
+    if (*input < '0' || *input > '9') return false;
+    unsigned int digit = *input++ - '0';
+    if (parsed > maximum / 10 || (parsed == maximum / 10 && digit > maximum % 10)) return false;
+    parsed = parsed * 10 + digit;
+  }
+  value = (int)parsed;
+  return true;
+}
+
+void handleUSBCommand(const char* cmd) {
   
-  if (cmd.startsWith("SET_HEATER:")) {
-    int val = cmd.substring(11).toInt();
+  if (strncmp(cmd, "SET_HEATER:", 11) == 0) {
+    int val;
+    if (!parseUSBValue(cmd + 11, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(HEATER_PWM, val, 0);
-    Serial.println("OK: Heater=" + String(val));
-  } else if (cmd.startsWith("SET_FAN:")) {
-    int val = cmd.substring(8).toInt();
+    Serial.print(F("OK: Heater=")); Serial.println(val);
+  } else if (strncmp(cmd, "SET_FAN:", 8) == 0) {
+    int val;
+    if (!parseUSBValue(cmd + 8, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(FAN_PWM, val, 1);
-    Serial.println("OK: Fan=" + String(val));
-  } else if (cmd.startsWith("SET_PUMP:")) {
-    int val = cmd.substring(9).toInt();
+    Serial.print(F("OK: Fan=")); Serial.println(val);
+  } else if (strncmp(cmd, "SET_PUMP:", 9) == 0) {
+    int val;
+    if (!parseUSBValue(cmd + 9, 255, val)) { Serial.println(F("ERR: Invalid PWM")); return; }
     setPWM(PUMP_PWM, val, 2);
-    Serial.println("OK: Pump=" + String(val));
-  } else if (cmd.startsWith("SET_RELAY1:")) {
-    setRelay(RELAY_1, cmd.substring(11).toInt());
-    Serial.println("OK: Relay1=" + String(sensors.relay1_state));
-  } else if (cmd.startsWith("SET_RELAY2:")) {
-    setRelay(RELAY_2, cmd.substring(11).toInt());
-    Serial.println("OK: Relay2=" + String(sensors.relay2_state));
-  } else if (cmd.startsWith("CALIB_WEIGHT")) {
-    weightOffset = readHX711Raw();
-    Serial.println("OK: Weight calibrated");
-  } else if (cmd == "STATUS") {
+    Serial.print(F("OK: Pump=")); Serial.println(val);
+  } else if (strncmp(cmd, "SET_RELAY1:", 11) == 0) {
+    int val;
+    if (!parseUSBValue(cmd + 11, 1, val)) { Serial.println(F("ERR: Invalid relay state")); return; }
+    setRelay(RELAY_1, val);
+    Serial.print(F("OK: Relay1=")); Serial.println(sensors.relay1_state);
+  } else if (strncmp(cmd, "SET_RELAY2:", 11) == 0) {
+    int val;
+    if (!parseUSBValue(cmd + 11, 1, val)) { Serial.println(F("ERR: Invalid relay state")); return; }
+    setRelay(RELAY_2, val);
+    Serial.print(F("OK: Relay2=")); Serial.println(sensors.relay2_state);
+  } else if (strcmp(cmd, "CALIB_WEIGHT") == 0) {
+    long offset = readHX711Raw();
+    if (offset == HX711_TIMEOUT) { Serial.println(F("ERR: HX711 unavailable")); return; }
+    weightOffset = offset;
+    weightAvailable = false;
+    Serial.println(F("OK: Weight tared"));
+  } else if (strcmp(cmd, "STATUS") == 0) {
     sendUSBData();
-  } else if (cmd == "HELP") {
-    Serial.println("Commands:");
-    Serial.println("  SET_HEATER:<0-255>");
-    Serial.println("  SET_FAN:<0-255>");
-    Serial.println("  SET_PUMP:<0-255>");
-    Serial.println("  SET_RELAY1:<0|1>");
-    Serial.println("  SET_RELAY2:<0|1>");
-    Serial.println("  CALIB_WEIGHT");
-    Serial.println("  STATUS");
-    Serial.println("  HELP");
+  } else if (strcmp(cmd, "HELP") == 0) {
+    Serial.println(F("Commands:"));
+    Serial.println(F("  SET_HEATER:<0-255>"));
+    Serial.println(F("  SET_FAN:<0-255>"));
+    Serial.println(F("  SET_PUMP:<0-255>"));
+    Serial.println(F("  SET_RELAY1:<0|1>"));
+    Serial.println(F("  SET_RELAY2:<0|1>"));
+    Serial.println(F("  CALIB_WEIGHT"));
+    Serial.println(F("  STATUS"));
+    Serial.println(F("  HELP"));
   } else {
-    Serial.println("ERR: Unknown command. Send HELP.");
+    Serial.println(F("ERR: Unknown command. Send HELP."));
   }
 }
 
@@ -620,23 +634,29 @@ void handleUSBCommand(String cmd) {
  * Obsługa wejścia USB
  */
 void handleUSBInput() {
+  static bool discardLine = false;
   while (Serial.available()) {
     char c = Serial.read();
-    
     if (c == '\n' || c == '\r') {
-      if (cmdIndex > 0) {
-        cmdBuffer[cmdIndex] = '\0';
-        String cmd = String(cmdBuffer);
+      if (discardLine) {
+        discardLine = false;
         cmdIndex = 0;
-        
-        Serial.print("> ");
+        Serial.println(F("ERR: Command too long"));
+      } else if (cmdIndex > 0) {
+        cmdBuffer[cmdIndex] = '\0';
+        const char* cmd = cmdBuffer;
+        cmdIndex = 0;
+        Serial.print(F("> "));
         Serial.println(cmd);
         handleUSBCommand(cmd);
-        Serial.println("");
+        Serial.println();
       }
-    } else {
+    } else if (!discardLine) {
       if (cmdIndex < CMD_BUFFER_SIZE - 1) {
         cmdBuffer[cmdIndex++] = c;
+      } else {
+        discardLine = true;
+        cmdIndex = 0;
       }
     }
   }
@@ -646,25 +666,25 @@ void handleUSBInput() {
  * Wysyłanie heartbeat przez USB z diagnostyką
  */
 void sendUSBHeartbeat() {
-  Serial.print("[HB] USB Mode | Uptime: ");
+  Serial.print(F("[HB] USB Mode | Uptime: "));
   Serial.print(millis() / 1000);
-  Serial.print("s | Err: ");
+  Serial.print(F("s | Err: "));
   Serial.print(errorCount);
-  Serial.print("/Warn: ");
+  Serial.print(F("/Warn: "));
   Serial.print(warningCount);
   
   if (sensorErrors.consecutive_failures > 0) {
-    Serial.print(" | SensorFail: ");
+    Serial.print(F(" | SensorFail: "));
     Serial.print(sensorErrors.consecutive_failures);
   }
   
   uint16_t ram = getFreeRam();
   if (ram < 200) {
-    Serial.print(" | [LOW RAM] ");
+    Serial.print(F(" | [LOW RAM] "));
   }
-  Serial.print(" | RAM: ");
+  Serial.print(F(" | RAM: "));
   Serial.print(ram);
-  Serial.println("B");
+  Serial.println(F("B"));
 }
 
 // ============================================================================
@@ -674,144 +694,105 @@ void sendUSBHeartbeat() {
 /**
  * Wysyłanie JSON przez Ethernet
  */
-void sendEthernetJSON(UIPEthernetClient& client) {
-  StaticJsonDocument<512> doc;
-  
-  doc["temp_raw"] = sensors.temp_raw;
-  doc["hum_raw"] = sensors.hum_raw;
-  doc["weight_raw"] = sensors.weight_raw;
-  doc["audio_raw"] = sensors.audio_raw;
-  doc["vibration_raw"] = sensors.vibration_raw;
-  doc["co2_raw"] = sensors.co2_raw;
-  doc["voc_raw"] = sensors.voc_raw;
-  doc["heater_pwm"] = sensors.heater_pwm;
-  doc["fan_pwm"] = sensors.fan_pwm;
-  doc["pump_pwm"] = sensors.pump_pwm;
-  doc["relay1"] = sensors.relay1_state;
-  doc["relay2"] = sensors.relay2_state;
-  doc["timestamp"] = sensors.timestamp;
-  doc["free_ram"] = sensors.free_ram;
-  
-  String json;
-  serializeJson(doc, json);
-  
-  client.println("HTTP/1.1 200 OK");
-  client.println("Content-Type: application/json");
-  client.println("Connection: close");
-  client.print("Content-Length: ");
-  client.println(json.length());
+void sendEthernetJSON(EthernetClient& client) {
+  client.println(F("HTTP/1.1 200 OK"));
+  client.println(F("Content-Type: application/json"));
+  client.println(F("Connection: close"));
   client.println();
-  client.println(json);
-  delay(1);
+  client.print(F("{\"temp_raw\":"));
+  if (isnan(sensors.temp_raw) || isinf(sensors.temp_raw)) client.print(F("null")); else client.print(sensors.temp_raw, 1);
+  client.print(F(",\"hum_raw\":"));
+  if (isnan(sensors.hum_raw) || isinf(sensors.hum_raw)) client.print(F("null")); else client.print(sensors.hum_raw, 1);
+  client.print(F(",\"weight_raw\":"));
+  if (weightAvailable) client.print(sensors.weight_raw); else client.print(F("null"));
+  client.print(F(",\"weight_calibrated\":false,\"co2_raw\":null,\"co2_available\":false,\"voc_raw\":null,\"voc_available\":false"));
+  client.print(F(",\"audio_raw\":")); client.print(sensors.audio_raw);
+  client.print(F(",\"vibration_raw\":")); client.print(sensors.vibration_raw);
+  client.print(F(",\"heater_pwm\":")); client.print(sensors.heater_pwm);
+  client.print(F(",\"fan_pwm\":")); client.print(sensors.fan_pwm);
+  client.print(F(",\"pump_pwm\":")); client.print(sensors.pump_pwm);
+  client.print(F(",\"relay1\":")); client.print(sensors.relay1_state);
+  client.print(F(",\"relay2\":")); client.print(sensors.relay2_state);
+  client.print(F(",\"timestamp\":")); client.print(sensors.timestamp);
+  client.print(F(",\"free_ram\":")); client.print(sensors.free_ram);
+  client.println('}');
   client.stop();
 }
 
 /**
  * Wysyłanie odpowiedzi HTTP
  */
-void sendHTTPResponse(UIPEthernetClient& client, const char* contentType, const String& content) {
-  client.println("HTTP/1.1 200 OK");
-  client.print("Content-Type: ");
-  client.println(contentType);
-  client.println("Connection: close");
-  client.print("Content-Length: ");
-  client.println(content.length());
+void sendHTTPResponse(EthernetClient& client, const char* contentType, const char* content) {
+  const size_t length = strlen_P(content);
+  client.println(F("HTTP/1.1 200 OK"));
+  client.print(F("Content-Type: ")); client.println(contentType);
+  client.println(F("Connection: close"));
+  client.print(F("Content-Length: ")); client.println(length);
   client.println();
-  client.println(content);
-  delay(1);
+  for (size_t i = 0; i < length; ++i) client.write(pgm_read_byte(content + i));
   client.stop();
-}
-
-/**
- * Obsługa komend HTTP
- */
-void handleHTTPCommand(String cmd) {
-  if (cmd.startsWith("SET_HEATER:")) {
-    int val = cmd.substring(11).toInt();
-    setPWM(HEATER_PWM, val, 0);
-  } else if (cmd.startsWith("SET_FAN:")) {
-    int val = cmd.substring(8).toInt();
-    setPWM(FAN_PWM, val, 1);
-  } else if (cmd.startsWith("SET_PUMP:")) {
-    int val = cmd.substring(9).toInt();
-    setPWM(PUMP_PWM, val, 2);
-  } else if (cmd.startsWith("SET_RELAY1:")) {
-    setRelay(RELAY_1, cmd.substring(11).toInt());
-  } else if (cmd.startsWith("SET_RELAY2:")) {
-    setRelay(RELAY_2, cmd.substring(11).toInt());
-  } else if (cmd.startsWith("CALIB_WEIGHT")) {
-    weightOffset = readHX711Raw();
-  }
 }
 
 /**
  * Obsługa serwera HTTP
  */
 void handleEthernetServer() {
-  UIPEthernetClient client = server.available();
+  EthernetClient client = server.available();
   if (!client) return;
   
   unsigned long timeout = millis();
   while (!client.available() && (millis() - timeout < 1000)) delay(1);
   if (!client.available()) { client.stop(); return; }
   
-  String request = client.readStringUntil('\r');
-  client.readStringUntil('\n');
+  char request[96];
+  size_t used = 0;
+  bool complete = false;
+  unsigned long started = millis();
+  while (millis() - started < 1000 && client.connected()) {
+    if (!client.available()) { delay(1); continue; }
+    int ch = client.read();
+    if (ch == '\n') { complete = true; break; }
+    if (ch == '\r') continue;
+    if (ch < 32 || ch > 126 || used >= sizeof(request) - 1) break;
+    request[used++] = (char)ch;
+  }
+  if (!complete) { client.stop(); return; }
+  request[used] = '\0';
   
-  // Sterowanie
-  if (request.indexOf("/heater/on") >= 0) {
-    setPWM(HEATER_PWM, 255, 0);
-    sendHTTPResponse(client, "text/plain", "Heater ON");
-  } else if (request.indexOf("/heater/off") >= 0) {
-    setPWM(HEATER_PWM, 0, 0);
-    sendHTTPResponse(client, "text/plain", "Heater OFF");
-  } else if (request.indexOf("/fan/on") >= 0) {
-    setPWM(FAN_PWM, 255, 1);
-    sendHTTPResponse(client, "text/plain", "Fan ON");
-  } else if (request.indexOf("/fan/off") >= 0) {
-    setPWM(FAN_PWM, 0, 1);
-    sendHTTPResponse(client, "text/plain", "Fan OFF");
-  } else if (request.indexOf("/pump/on") >= 0) {
-    setPWM(PUMP_PWM, 255, 2);
-    sendHTTPResponse(client, "text/plain", "Pump ON");
-  } else if (request.indexOf("/pump/off") >= 0) {
-    setPWM(PUMP_PWM, 0, 2);
-    sendHTTPResponse(client, "text/plain", "Pump OFF");
+  // Legacy HTTP actuator routes were unauthenticated GET requests and had
+  // no Nano-side safety interlock. Fail closed until the authenticated command
+  // protocol and independent actuator safety checks are implemented.
+  if (strncmp(request, "GET /heater/", 12) == 0 ||
+      strncmp(request, "GET /fan/", 9) == 0 ||
+      strncmp(request, "GET /pump/", 10) == 0 ||
+      strncmp(request, "GET /api/cmd?", 13) == 0) {
+    client.println(F("HTTP/1.1 403 Forbidden"));
+    client.println(F("Content-Type: application/json"));
+    client.println(F("Connection: close"));
+    const char* errorBody = "{\"error\":\"legacy_control_disabled\"}";
+    client.print(F("Content-Length: "));
+    client.println(strlen(errorBody));
+    client.println();
+    client.print(errorBody);
+    client.stop();
   }
   // API RAW
-  else if (request.indexOf("/api/raw") >= 0 || request.indexOf("/status") >= 0) {
+  else if (strstr(request, "/api/raw") != nullptr || strstr(request, "/status") != nullptr) {
     readAllSensors();
     sendEthernetJSON(client);
   }
-  // Komendy
-  else if (request.indexOf("/api/cmd?") >= 0) {
-    int start = request.indexOf("?") + 1;
-    String cmd = request.substring(start);
-    cmd.trim();
-    handleHTTPCommand(cmd);
-    sendHTTPResponse(client, "text/plain", "OK");
-  }
   // Strona główna
-  else if (request == "GET / HTTP/1.1" || request.indexOf("/index.html") >= 0) {
-    String html = "<!DOCTYPE html><html><head>";
-    html += "<title>ApiaryGuard Nano</title>";
-    html += "<meta http-equiv='refresh' content='5'>";
-    html += "</head><body><h1>ApiaryGuard - Arduino Nano</h1>";
-    html += "<h2>Dual Mode: USB + Ethernet</h2>";
-    html += "<div id='data'>Loading...</div>";
-    html += "<script>fetch('/api/raw').then(r=>r.json()).then(d=>{";
-    html += "document.getElementById('data').innerHTML=";
-    html += "'Temp: '+d.temp_raw+'C<br>Hum: '+d.hum_raw+'%<br>";
-    html += "Weight: '+d.weight_raw+'<br>Audio: '+d.audio_raw+'<br>";
-    html += "Vibration: '+d.vibration_raw+'<br>CO2: '+d.co2_raw+'ppm<br>";
-    html += "VOC: '+d.voc_raw+'<br>RAM: '+d.free_ram+'B<br>";
-    html += "Timestamp: '+d.timestamp;";
-    html += "});</script></body></html>";
-    sendHTTPResponse(client, "text/html", html);
+  else if (strcmp(request, "GET / HTTP/1.1") == 0 || strstr(request, "/index.html") != nullptr) {
+    static const char page[] PROGMEM =
+      "<!doctype html><meta charset=utf-8><title>ApiaryGuard Nano</title>"
+      "<h1>ApiaryGuard Nano</h1><pre id=d>Loading...</pre>"
+      "<script>setInterval(()=>fetch('/api/raw').then(r=>r.json())"
+      ".then(x=>d.textContent=JSON.stringify(x,null,2)),2000);</script>";
+    sendHTTPResponse(client, "text/html", page);
   }
   else {
-    client.println("HTTP/1.1 404 Not Found");
-    client.println("Connection: close");
+    client.println(F("HTTP/1.1 404 Not Found"));
+    client.println(F("Connection: close"));
     client.println();
     client.stop();
   }
@@ -821,22 +802,22 @@ void handleEthernetServer() {
  * Wysyłanie heartbeat przez Ethernet (log) z diagnostyką
  */
 void sendEthernetHeartbeat() {
-  Serial.print("[HB] ETH Mode | IP: ");
+  Serial.print(F("[HB] ETH Mode | IP: "));
   Serial.print(Ethernet.localIP());
-  Serial.print(" | Uptime: ");
+  Serial.print(F(" | Uptime: "));
   Serial.print(millis() / 1000);
-  Serial.print("s | Err: ");
+  Serial.print(F("s | Err: "));
   Serial.print(errorCount);
-  Serial.print("/Warn: ");
+  Serial.print(F("/Warn: "));
   Serial.print(warningCount);
   
   uint16_t ram = getFreeRam();
   if (ram < 200) {
-    Serial.print(" | [LOW RAM] ");
+    Serial.print(F(" | [LOW RAM] "));
   }
-  Serial.print(" | RAM: ");
+  Serial.print(F(" | RAM: "));
   Serial.print(ram);
-  Serial.println("B");
+  Serial.println(F("B"));
 }
 
 // ============================================================================
@@ -853,12 +834,12 @@ void setup() {
     delay(10);
   }
   
-  Serial.println("");
-  Serial.println("=== ApiaryGuard Nano ===");
-  Serial.println("Dual Mode: USB + Ethernet");
-  Serial.println("Priority: USB > Ethernet");
-  Serial.println("Version: 2.1 with Debug & Error Handling");
-  Serial.println("");
+  Serial.println(F(""));
+  Serial.println(F("=== ApiaryGuard Nano ==="));
+  Serial.println(F("Dual Mode: USB + Ethernet"));
+  Serial.println(F("Priority: USB > Ethernet"));
+  Serial.println(F("Version: 2.1 with Debug & Error Handling"));
+  Serial.println(F(""));
   
   // Sprawdź dostępność USB
   usbConnected = detectUSB();
@@ -874,6 +855,9 @@ void setup() {
   pinMode(PUMP_PWM, OUTPUT);
   pinMode(RELAY_1, OUTPUT);
   pinMode(RELAY_2, OUTPUT);
+  analogWrite(HEATER_PWM, 0);
+  analogWrite(FAN_PWM, 0);
+  analogWrite(PUMP_PWM, 0);
   digitalWrite(RELAY_1, LOW);
   digitalWrite(RELAY_2, LOW);
   
@@ -887,41 +871,41 @@ void setup() {
   Wire.begin();
   Wire.beginTransmission(0x59);
   sgpConnected = (Wire.endTransmission() == 0);
-  Serial.print("SGP41: ");
+  Serial.print(F("SGP41: "));
   Serial.println(sgpConnected ? "OK" : "Not found");
   
   // Automatyczna detekcja trybu komunikacji
   // PRIORYTET: USB > Ethernet
   if (usbConnected) {
     currentMode = MODE_USB;
-    Serial.println("");
-    Serial.println(">>> Tryb: USB <<<");
-    Serial.println("Send HELP for commands.");
-    Serial.println("");
+    Serial.println(F(""));
+    Serial.println(F(">>> Tryb: USB <<<"));
+    Serial.println(F("Send HELP for commands."));
+    Serial.println(F(""));
   } else {
     // Spróbuj Ethernet
     ethernetAvailable = initEthernet();
     if (ethernetAvailable) {
       currentMode = MODE_ETHERNET;
-      Serial.println("");
-      Serial.println(">>> Tryb: ETHERNET <<<");
-      Serial.println("");
+      Serial.println(F(""));
+      Serial.println(F(">>> Tryb: ETHERNET <<<"));
+      Serial.println(F(""));
     } else {
       currentMode = MODE_NONE;
-      Serial.println("");
-      Serial.println(">>> Brak dostepnej komunikacji <<<");
-      Serial.println("");
+      Serial.println(F(""));
+      Serial.println(F(">>> Brak dostepnej komunikacji <<<"));
+      Serial.println(F(""));
     }
   }
   
-  Serial.print("RAM free: ");
+  Serial.print(F("RAM free: "));
   Serial.println(getFreeRam());
-  Serial.print("Error/Warning counters: ");
+  Serial.print(F("Error/Warning counters: "));
   Serial.print(errorCount);
-  Serial.print("/");
+  Serial.print(F("/"));
   Serial.println(warningCount);
-  Serial.println("=======================");
-  Serial.println("");
+  Serial.println(F("======================="));
+  Serial.println(F(""));
 }
 
 // ============================================================================
@@ -930,6 +914,7 @@ void setup() {
 
 void loop() {
   unsigned long now = millis();
+  enforceHeaterSafety();
   
   // Obsługa trybu USB (priorytet)
   if (currentMode == MODE_USB) {
@@ -943,13 +928,13 @@ void loop() {
       lastSensorRead = now;
       
       // Debug output
-      Serial.print("[SENSOR] T:"); Serial.print(sensors.temp_raw);
-      Serial.print(" H:"); Serial.print(sensors.hum_raw);
-      Serial.print(" W:"); Serial.print(sensors.weight_raw);
-      Serial.print(" A:"); Serial.print(sensors.audio_raw);
-      Serial.print(" V:"); Serial.print(sensors.vibration_raw);
-      Serial.print(" CO2:"); Serial.print(sensors.co2_raw);
-      Serial.print(" VOC:"); Serial.println(sensors.voc_raw);
+      Serial.print(F("[SENSOR] T:")); Serial.print(sensors.temp_raw);
+      Serial.print(F(" H:")); Serial.print(sensors.hum_raw);
+      Serial.print(F(" W:")); Serial.print(sensors.weight_raw);
+      Serial.print(F(" A:")); Serial.print(sensors.audio_raw);
+      Serial.print(F(" V:")); Serial.print(sensors.vibration_raw);
+      Serial.print(F(" CO2:")); Serial.print(sensors.co2_raw);
+      Serial.print(F(" VOC:")); Serial.println(sensors.voc_raw);
     }
     
     // Heartbeat
@@ -966,10 +951,10 @@ void loop() {
       lastSensorRead = now;
       
       // Debug output przez Serial (jeśli dostępny)
-      Serial.print("[SENSOR] T:"); Serial.print(sensors.temp_raw);
-      Serial.print(" H:"); Serial.print(sensors.hum_raw);
-      Serial.print(" W:"); Serial.print(sensors.weight_raw);
-      Serial.print(" RAM:"); Serial.println(sensors.free_ram);
+      Serial.print(F("[SENSOR] T:")); Serial.print(sensors.temp_raw);
+      Serial.print(F(" H:")); Serial.print(sensors.hum_raw);
+      Serial.print(F(" W:")); Serial.print(sensors.weight_raw);
+      Serial.print(F(" RAM:")); Serial.println(sensors.free_ram);
     }
     
     // Obsługa serwera HTTP
@@ -985,8 +970,8 @@ void loop() {
   else {
     // Spróbuj ponownie wykryć USB
     if (!usbConnected && detectUSB()) {
-      Serial.println("");
-      Serial.println("USB podlaczono! Przelaczanie w tryb USB...");
+      Serial.println(F(""));
+      Serial.println(F("USB podlaczono! Przelaczanie w tryb USB..."));
       currentMode = MODE_USB;
       usbConnected = true;
     }
@@ -994,8 +979,8 @@ void loop() {
     else if (!ethernetAvailable) {
       ethernetAvailable = initEthernet();
       if (ethernetAvailable) {
-        Serial.println("");
-        Serial.println("Ethernet dostepny! Przelaczanie w tryb ETH...");
+        Serial.println(F(""));
+        Serial.println(F("Ethernet dostepny! Przelaczanie w tryb ETH..."));
         currentMode = MODE_ETHERNET;
       }
     }
