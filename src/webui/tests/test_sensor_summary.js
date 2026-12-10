@@ -2771,6 +2771,36 @@ tests.push(['overview counts all empty received records but does not count a mis
     }
 }]);
 
+tests.push(['summary does not display a non-finite weight total from finite readings', () => {
+    const snapshot = vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable]', sandbox);
+    sandbox.weightRangeFixture = [
+        { hive_id: 'P', weight: Number.MAX_VALUE, temperature: 0 },
+        { hive_id: 'Q', weight: Number.MAX_VALUE, temperature: 20 },
+    ];
+    try {
+        const refresh = () => vm.runInContext(
+            'AppState.hives = weightRangeFixture; AppState.hiveSnapshotAvailable = true; updateSummaryMetrics()', sandbox
+        );
+        refresh();
+        assert.equal(elements.totalWeight.textContent, '--');
+        assert.equal(elements.avgTemp.textContent, '10.0');
+        assert.match(elements.summaryCoverage.textContent, /Łączna waga poza zakresem obliczeń/);
+        sandbox.weightRangeFixture[0].weight = 0;
+        sandbox.weightRangeFixture[1].weight = 2.5;
+        refresh();
+        assert.equal(elements.totalWeight.textContent, '2.50');
+        assert.doesNotMatch(elements.summaryCoverage.textContent, /Łączna waga poza zakresem obliczeń/);
+        sandbox.weightRangeFixture[1].weight = 0;
+        refresh();
+        assert.equal(elements.totalWeight.textContent, '0.00');
+    } finally {
+        sandbox.weightPrior = snapshot;
+        vm.runInContext('[AppState.hives, AppState.hiveSnapshotAvailable] = weightPrior', sandbox);
+        delete sandbox.weightRangeFixture;
+        delete sandbox.weightPrior;
+    }
+}]);
+
 async function main() {
     let failures = 0;
     for (const [name, run] of tests) {

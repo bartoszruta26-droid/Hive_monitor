@@ -690,6 +690,8 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const temperatures = readings('temperature');
     const humidities = readings('humidity').filter(value => normalizePercentage(value) !== null);
     const weights = readings('weight');
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    const weightTotalUnavailable = weights.length > 0 && !Number.isFinite(totalWeight);
     const hasSummaryReadings = temperatures.length + humidities.length + weights.length > 0;
     const sampleCoverage = [
         ['temperatura (średnia i alerty)', temperatures.length],
@@ -760,6 +762,7 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
         noCO2Reading ? `Potwierdzony czujnik CO₂ bez odczytu (liczba uli): ${noCO2Reading}.` : '',
         noSensorReading > 0
             ? `Bez odczytów sensorów: ${noSensorReading} z ${hives.length} odebranych uli.` : '',
+        weightTotalUnavailable ? 'Łączna waga poza zakresem obliczeń.' : '',
         sampleCoverage.length ? `Pomiary w odebranych rekordach: ${sampleCoverage.join('; ')}.` : '',
     ].filter(Boolean).join(' ');
     if (coverageEl && coverageEl.textContent !== coverageMessage) {
@@ -777,7 +780,7 @@ function updateSummaryMetrics(observedAt = Date.now() / 1000) {
     const average = values => values.length ? (sum(values) / values.length).toFixed(1) : '--';
     setMetric(avgTempEl, average(temperatures));
     setMetric(avgHumidityEl, average(humidities));
-    setMetric(totalWeightEl, weights.length ? sum(weights).toFixed(2) : '--');
+    setMetric(totalWeightEl, weights.length && !weightTotalUnavailable ? totalWeight.toFixed(2) : '--');
 
     setMetric(alertsCountEl, temperatures.length ? alerts : '--');
     const alertColor = alerts > 0 ? '#dc3545' : 'var(--primary-color)';
